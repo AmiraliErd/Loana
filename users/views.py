@@ -10,11 +10,10 @@ from django.utils import timezone
 from users.models import OTP
 import requests
 from rest_framework.response import Response
-# Create your views here.
+from users.serializers import UserRegisterSerializer
 
 
-
-class SendOTP(APIView):
+class SendOTPView(APIView):
     def generate_otp(self):
         return ''.join(random.choices(string.digits, k=8))
 
@@ -67,3 +66,12 @@ class SendOTP(APIView):
         else:
             return Response({"message": "ارسال کد با خطایی مواجه شد.",
                              "otp_code": code}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class UserRegisterView(APIView):
+    def post(self, request):
+        serializer = UserRegisterSerializer(data=request.data)
+        if serializer.is_valid():
+            tokens = serializer.save()
+            return Response(tokens, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
