@@ -3,6 +3,7 @@ from django.utils import timezone
 from users.models import User, OTP
 from rest_framework_simplejwt.tokens import RefreshToken
 
+
 class UserRegisterSerializer(serializers.Serializer):
     phone_number = serializers.CharField()
     national_code = serializers.CharField()
@@ -48,3 +49,14 @@ class UserRegisterSerializer(serializers.Serializer):
             "access": str(refresh.access_token),
             "refresh": str(refresh),
         }
+
+
+class SetEmailAndPasswordSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    password = serializers.CharField(write_only=True)
+    confirm_password = serializers.CharField(write_only=True)
+
+    def validate(self, attrs):
+        if attrs['password'] != attrs['confirm_password']:
+            raise serializers.ValidationError("رمز عبور و تکرار آن یکسان نیستند.")
+        return attrs

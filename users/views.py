@@ -3,14 +3,15 @@ from rest_framework.views import APIView
 import random
 import string
 import re
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework import status
 import datetime
 from django.utils import timezone
-from users.models import OTP
+from users.models import OTP, User
 import requests
 from rest_framework.response import Response
-from users.serializers import UserRegisterSerializer
+from users.serializers import UserRegisterSerializer, SetEmailAndPasswordSerializer
 
 
 class SendOTPView(APIView):
@@ -74,4 +75,27 @@ class UserRegisterView(APIView):
         if serializer.is_valid():
             tokens = serializer.save()
             return Response(tokens, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class SetEmailAndPasswordView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        serializer = SetEmailAndPasswordSerializer(data=request.data)
+        if serializer.is_valid():
+            user = request.user
+            email = serializer.validated_data['email']
+            password = serializer.validated_data['password']
+
+            # ایمیل تکراری نباشه
+            if User.objects.filter(email=email).exclude(pk=user.pk).exists():
+                return Response({"detail": "این ایمیل قبلاً استفاده شده است."}, status=status.HTTP_400_BAD_REQUEST)
+
+            user.email = email
+            user.set_password(password)
+            user.is_2fa = True
+            user.save()
+
+            return Response({"detail": "ایمیل و رمز عبور با موفقیت ست شدند."}, status=status.HTTP_200_OK)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
