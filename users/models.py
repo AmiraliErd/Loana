@@ -42,6 +42,6 @@ class OTP(models.Model):
 
 
 class Profile(models.Model):
-    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name="profile")
     profile_img = models.ImageField(upload_to='uploads/profile_img', null=True, blank=True, default="uploads/images/default.png")
 
