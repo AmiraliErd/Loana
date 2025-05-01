@@ -11,7 +11,7 @@ from django.utils import timezone
 from users.models import OTP, User
 import requests
 from rest_framework.response import Response
-from users.serializers import UserRegisterSerializer, SetEmailAndPasswordSerializer
+from users.serializers import UserRegisterSerializer, SetEmailAndPasswordSerializer, UserProfileSerializer
 
 
 class SendOTPView(APIView):
@@ -99,3 +99,11 @@ class SetEmailAndPasswordView(APIView):
 
             return Response({"detail": "ایمیل و رمز عبور با موفقیت ست شدند."}, status=status.HTTP_200_OK)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class UserProfileView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        serializer = UserProfileSerializer(request.user, context={"request": request})
+        return Response(serializer.data)

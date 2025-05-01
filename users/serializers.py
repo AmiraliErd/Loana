@@ -1,7 +1,8 @@
 from rest_framework import serializers
 from django.utils import timezone
-from users.models import User, OTP
+from users.models import User, OTP, Profile
 from rest_framework_simplejwt.tokens import RefreshToken
+import os
 
 
 class UserRegisterSerializer(serializers.Serializer):
@@ -60,3 +61,37 @@ class SetEmailAndPasswordSerializer(serializers.Serializer):
         if attrs['password'] != attrs['confirm_password']:
             raise serializers.ValidationError("رمز عبور و تکرار آن یکسان نیستند.")
         return attrs
+
+
+
+class UserProfileSerializer(serializers.ModelSerializer):
+    profile_img = serializers.SerializerMethodField()
+
+    class Meta:
+        model = User
+        fields = [
+            "id",
+            "phone_number",
+            "sheba",
+            "national_code",
+            "is_active",
+            "email",
+            "first_name",
+            "last_name",
+            "role",
+            "is_2fa",
+            "bank_name",
+            "profile_img"
+        ]
+
+    def get_profile_img(self, obj):
+        request = self.context.get("request")
+        try:
+            profile = obj.profile
+            if profile.profile_img:
+                return request.build_absolute_uri(profile.profile_img.url)
+        except Profile.DoesNotExist:
+            pass
+
+        default_path = "media/images/default.png"
+        return request.build_absolute_uri(f"/{default_path}")
