@@ -1,4 +1,5 @@
 from django.shortcuts import render
+from jdatetime import timedelta
 from rest_framework.views import APIView
 import random
 import string
@@ -11,8 +12,8 @@ from django.utils import timezone
 from users.models import OTP, User
 import requests
 from rest_framework.response import Response
-from users.serializers import UserRegisterSerializer, SetEmailAndPasswordSerializer, UserProfileSerializer, \
-    LoginSerializer
+from users.serializers import UserRegisterSerializer, UserProfileSerializer, \
+    LoginSerializer, EmailOtpSerializer, SetEmailPasswordSerializer
 
 
 class SendOTPView(APIView):
@@ -101,26 +102,50 @@ class LoginView(APIView):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
-class SetEmailAndPasswordView(APIView):
+class SendEmailOtpView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        serializer = SetEmailAndPasswordSerializer(data=request.data)
+        serializer = EmailOtpSerializer(data=request.data)
+        if serializer.is_valid():
+            user = request.user
+            email = serializer.validated_data['email']
+
+            otp_code = str(random.randint(100000, 999999))
+            otp_expire = timezone.now() + timedelta(minutes=5)
+
+            OTP.objects.create(
+                phone_number=user.phone_number,
+                otp_code=otp_code,
+                otp_expire=otp_expire,
+                otp_for="set_email"
+            )
+
+            # ارسال ایمیل واقعی در صورت نیاز
+            # send_email_otp(email, otp_code)
+
+            return Response({"detail": "کد تأیید ارسال شد.", "otp_code": otp_code}, status=status.HTTP_200_OK)
+
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class SetEmailPasswordView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        serializer = SetEmailPasswordSerializer(data=request.data, context={'request': request})
         if serializer.is_valid():
             user = request.user
             email = serializer.validated_data['email']
             password = serializer.validated_data['password']
-
-            # ایمیل تکراری نباشه
-            if User.objects.filter(email=email).exclude(pk=user.pk).exists():
-                return Response({"detail": "این ایمیل قبلاً استفاده شده است."}, status=status.HTTP_400_BAD_REQUEST)
 
             user.email = email
             user.set_password(password)
             user.is_2fa = True
             user.save()
 
-            return Response({"detail": "ایمیل و رمز عبور با موفقیت ست شدند."}, status=status.HTTP_200_OK)
+            return Response({"detail": "ایمیل و رمز عبور با موفقیت ثبت شدند."}, status=status.HTTP_200_OK)
+
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
