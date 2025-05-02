@@ -13,15 +13,13 @@ class UserRegisterSerializer(serializers.Serializer):
     sheba = serializers.CharField()
     bank_name = serializers.CharField()
     otp_code = serializers.CharField()
-    otp_for = serializers.CharField(default="Register")
 
     def validate(self, attrs):
         phone_number = attrs.get('phone_number')
         otp_code = attrs.get('otp_code')
-        otp_for = attrs.get('otp_for')
 
         try:
-            otp = OTP.objects.get(phone_number=phone_number, otp_code=otp_code, otp_for=otp_for)
+            otp = OTP.objects.get(phone_number=phone_number, otp_code=otp_code, otp_for="register")
         except OTP.DoesNotExist:
             raise serializers.ValidationError("کد وارد شده معتبر نیست")
 
@@ -52,16 +50,113 @@ class UserRegisterSerializer(serializers.Serializer):
         }
 
 
-class SetEmailAndPasswordSerializer(serializers.Serializer):
+class LoginSerializer(serializers.Serializer):
+    phone_number = serializers.CharField()
+    otp_code = serializers.CharField()
+    password = serializers.CharField(required=False, allow_blank=True)
+
+    def validate(self, attrs):
+        phone_number = attrs.get("phone_number")
+        otp_code = attrs.get("otp_code")
+        password = attrs.get("password", None)
+
+        try:
+            otp = OTP.objects.get(phone_number=phone_number, otp_code=otp_code, otp_for="login")
+        except OTP.DoesNotExist:
+            raise serializers.ValidationError("کد وارد شده معتبر نیست یا برای لاگین صادر نشده است")
+
+        if otp.otp_expire < timezone.now():
+            raise serializers.ValidationError("کد منقضی شده است")
+
+        # بررسی وجود کاربر
+        try:
+            user = User.objects.get(phone_number=phone_number)
+        except User.DoesNotExist:
+            raise serializers.ValidationError("کاربری با این شماره ثبت‌نام نکرده است")
+
+        # بررسی ورود دو مرحله‌ای
+        if user.is_2fa:
+            if not password:
+                raise serializers.ValidationError({"two_factor": "برای ورود باید رمز عبور نیز ارسال شود"})
+            if not user.check_password(password):
+                raise serializers.ValidationError("رمز عبور اشتباه است")
+
+        refresh = RefreshToken.for_user(user)
+        return {
+            "tokens": {
+                "access": str(refresh.access_token),
+                "refresh": str(refresh),
+            }
+        }
+
+
+class EmailOtpSerializer(serializers.Serializer):
     email = serializers.EmailField()
+
+
+class SetEmailPasswordSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    otp_code = serializers.CharField()
     password = serializers.CharField(write_only=True)
     confirm_password = serializers.CharField(write_only=True)
 
     def validate(self, attrs):
         if attrs['password'] != attrs['confirm_password']:
             raise serializers.ValidationError("رمز عبور و تکرار آن یکسان نیستند.")
+
+        # ایمیل نباید قبلاً استفاده شده باشد
+        if User.objects.filter(email=attrs['email']).exists():
+            raise serializers.ValidationError("این ایمیل قبلاً استفاده شده است.")
         return attrs
 
+    def validate_otp_code(self, code):
+        user = self.context['request'].user
+        try:
+            otp = OTP.objects.get(
+                phone_number=user.phone_number,
+                otp_code=code,
+                otp_for="set_email"
+            )
+        except OTP.DoesNotExist:
+            raise serializers.ValidationError("کد تأیید نامعتبر است.")
+
+        if otp.otp_expire < timezone.now():
+            raise serializers.ValidationError("کد منقضی شده است.")
+        return code
+
+
+class ChangePasswordSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    otp_code = serializers.CharField()
+    current_password = serializers.CharField(write_only=True)
+    new_password = serializers.CharField(write_only=True)
+    confirm_new_password = serializers.CharField(write_only=True)
+
+    def validate(self, attrs):
+        user = self.context['request'].user
+
+        if attrs['email'] != user.email:
+            raise serializers.ValidationError("ایمیل وارد شده با ایمیل حساب شما مطابقت ندارد.")
+
+        if not user.check_password(attrs['current_password']):
+            raise serializers.ValidationError("رمز عبور فعلی نادرست است.")
+
+        if attrs['new_password'] != attrs['confirm_new_password']:
+            raise serializers.ValidationError("رمز عبور جدید و تکرار آن مطابقت ندارند.")
+
+        try:
+            otp = OTP.objects.get(
+                phone_number=user.phone_number,
+                otp_code=attrs['otp_code'],
+                otp_for="set_email"
+            )
+        except OTP.DoesNotExist:
+            raise serializers.ValidationError("کد تأیید نامعتبر است.")
+
+        if otp.otp_expire < timezone.now():
+            raise serializers.ValidationError("کد تأیید منقضی شده است.")
+
+        return attrs
 
 
 class UserProfileSerializer(serializers.ModelSerializer):
