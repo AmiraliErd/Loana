@@ -125,6 +125,39 @@ class SetEmailPasswordSerializer(serializers.Serializer):
         return code
 
 
+class ChangePasswordSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    otp_code = serializers.CharField()
+    current_password = serializers.CharField(write_only=True)
+    new_password = serializers.CharField(write_only=True)
+    confirm_new_password = serializers.CharField(write_only=True)
+
+    def validate(self, attrs):
+        user = self.context['request'].user
+
+        if attrs['email'] != user.email:
+            raise serializers.ValidationError("ایمیل وارد شده با ایمیل حساب شما مطابقت ندارد.")
+
+        if not user.check_password(attrs['current_password']):
+            raise serializers.ValidationError("رمز عبور فعلی نادرست است.")
+
+        if attrs['new_password'] != attrs['confirm_new_password']:
+            raise serializers.ValidationError("رمز عبور جدید و تکرار آن مطابقت ندارند.")
+
+        try:
+            otp = OTP.objects.get(
+                phone_number=user.phone_number,
+                otp_code=attrs['otp_code'],
+                otp_for="set_email"
+            )
+        except OTP.DoesNotExist:
+            raise serializers.ValidationError("کد تأیید نامعتبر است.")
+
+        if otp.otp_expire < timezone.now():
+            raise serializers.ValidationError("کد تأیید منقضی شده است.")
+
+        return attrs
+
 
 class UserProfileSerializer(serializers.ModelSerializer):
     profile_img = serializers.SerializerMethodField()

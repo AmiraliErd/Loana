@@ -13,7 +13,7 @@ from users.models import OTP, User
 import requests
 from rest_framework.response import Response
 from users.serializers import UserRegisterSerializer, UserProfileSerializer, \
-    LoginSerializer, EmailOtpSerializer, SetEmailPasswordSerializer
+    LoginSerializer, EmailOtpSerializer, SetEmailPasswordSerializer, ChangePasswordSerializer
 
 
 class SendOTPView(APIView):
@@ -145,6 +145,23 @@ class SetEmailPasswordView(APIView):
             user.save()
 
             return Response({"detail": "ایمیل و رمز عبور با موفقیت ثبت شدند."}, status=status.HTTP_200_OK)
+
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class ChangePasswordView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        serializer = ChangePasswordSerializer(data=request.data, context={'request': request})
+        if serializer.is_valid():
+            user = request.user
+            new_password = serializer.validated_data['new_password']
+
+            user.set_password(new_password)
+            user.save()
+
+            return Response({"detail": "رمز عبور با موفقیت تغییر یافت."}, status=status.HTTP_200_OK)
 
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
