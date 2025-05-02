@@ -11,7 +11,8 @@ from django.utils import timezone
 from users.models import OTP, User
 import requests
 from rest_framework.response import Response
-from users.serializers import UserRegisterSerializer, SetEmailAndPasswordSerializer, UserProfileSerializer
+from users.serializers import UserRegisterSerializer, SetEmailAndPasswordSerializer, UserProfileSerializer, \
+    LoginSerializer
 
 
 class SendOTPView(APIView):
@@ -24,12 +25,14 @@ class SendOTPView(APIView):
 
     def post(self, request):
         phone_number = request.data.get("phone_number")
-        otp_for = request.data.get("otp_for", "login")  # مقدار پیش‌فرض
 
         if not phone_number:
             return Response({"error": "send phone_number"}, status=status.HTTP_400_BAD_REQUEST)
         if not self.validate_phone_number(phone_number):
             return Response({"error": "phone number format is not valid"}, status=status.HTTP_400_BAD_REQUEST)
+
+        # بررسی وجود کاربر و تعیین otp_for
+        otp_for = "login" if User.objects.filter(phone_number=phone_number).exists() else "register"
 
         code = self.generate_otp()
 
@@ -54,19 +57,30 @@ class SendOTPView(APIView):
                 max_try=2
             )
 
-        ## SMS HANDLING
+        # ارسال پیامک (برای تست کد در فرانت هم فرستاده می‌شود)
         print(code)
-        data = {'from': '50002710054854', 'to': request.data["phone_number"],
-                'text': f'کدِ ورود شما به لونا \n {code}'}
-        response = requests.post('https://console.melipayamak.com/api/send/simple/2d475adf0f3f4fa3bf59f1a99eed0712',
-                                 json=data)
-        if response.json()["status"] == "ارسال موفق بود":
-            return Response({"message": "با موفقیت ارسال شد",
-                             "otp_code": code  # برای تست فرانت
-                             }, status=status.HTTP_200_OK)
+        data = {
+            'from': '50002710054854',
+            'to': phone_number,
+            'text': f'کدِ {"ورود" if otp_for == "login" else "ثبت‌نام"} شما به لونا \n {code}'
+        }
+        response = requests.post(
+            'https://console.melipayamak.com/api/send/simple/2d475adf0f3f4fa3bf59f1a99eed0712',
+            json=data
+        )
+
+        if response.json().get("status") == "ارسال موفق بود":
+            return Response({
+                "message": "با موفقیت ارسال شد",
+                "otp_code": code,  # برای تست
+                "otp_for": otp_for
+            }, status=status.HTTP_200_OK)
         else:
-            return Response({"message": "ارسال کد با خطایی مواجه شد.",
-                             "otp_code": code}, status=status.HTTP_400_BAD_REQUEST)
+            return Response({
+                "message": "ارسال کد با خطایی مواجه شد.",
+                "otp_code": code,
+                "otp_for": otp_for
+            }, status=status.HTTP_400_BAD_REQUEST)
 
 
 class UserRegisterView(APIView):
@@ -75,6 +89,15 @@ class UserRegisterView(APIView):
         if serializer.is_valid():
             tokens = serializer.save()
             return Response(tokens, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class LoginView(APIView):
+    def post(self, request):
+        serializer = LoginSerializer(data=request.data)
+        if serializer.is_valid():
+            tokens = serializer.validated_data["tokens"]
+            return Response(tokens, status=status.HTTP_200_OK)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
