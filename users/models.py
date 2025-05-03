@@ -3,7 +3,10 @@ import uuid
 from django.utils import timezone
 from django.contrib.auth.base_user import AbstractBaseUser
 
+
 from users.managers import UserManager
+class Role(models.Model):
+    name = models.CharField(max_length=32, null=False, blank=False, unique=True, choices=[('admin', 'admin'), ('user', 'user'), ('support', 'support')])
 
 
 class User(AbstractBaseUser):
@@ -26,8 +29,6 @@ class User(AbstractBaseUser):
 
     objects = UserManager()
 
-class Role(models.Model):
-    name = models.CharField(max_length=32, null=False, blank=False, unique=True, choices=[('admin', 'admin'), ('user', 'user'), ('support', 'support')])
 
 class OTP(models.Model):
     phone_number=models.CharField(max_length=11)

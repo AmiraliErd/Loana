@@ -88,13 +88,24 @@ WSGI_APPLICATION = 'Loana.wsgi.application'
 
 
 #? Postgresql setting (Liara):
+# DATABASES = {
+#     'default': {
+#         'ENGINE': 'django.db.backends.postgresql',
+#         'NAME': 'loana',
+#         'USER': 'root',
+#         'PASSWORD': 'kTrf9nwMArXVAUPDVlLZTyIh',
+#         'HOST': 'loana-db',
+#         'PORT': '5432',
+#     }
+# }
+
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'loana',
-        'USER': 'root',
-        'PASSWORD': 'kTrf9nwMArXVAUPDVlLZTyIh',
-        'HOST': 'loana-db',
+        'NAME': 'loan-django',
+        'USER': 'amirali_erd',
+        'PASSWORD': 'amir1234',
+        'HOST': 'localhost',
         'PORT': '5432',
     }
 }
