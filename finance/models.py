@@ -1,0 +1,119 @@
+from django.db import models
+
+from users.models import User
+from django.utils import timezone
+
+class AdminWallet(models.Model):
+    spark_daric_gold = models.FloatField()
+    spark_share = models.FloatField()
+    daric_share = models.FloatField()
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class Bank(models.Model):
+    bank_name = models.CharField(max_length=100)
+    bank_img = models.ImageField(null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+
+
+class Wallet(models.Model):
+    name = models.CharField(max_length=128, choices=[
+        ('cash', 'cash'),
+        ('gold', 'gold'),
+        ('silver', 'silver'),
+    ])
+
+
+class UserWallet(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE,)
+    wallet = models.ForeignKey(Wallet, on_delete=models.CASCADE)
+
+
+class BankGrade(models.Model):
+    grade = models.CharField(
+        max_length=2,
+        choices=[
+            ('A1', 'A1'),
+            ('A2', 'A2'),
+            ('A3', 'A3'),
+            ('B1', 'B1'),
+            ('B2', 'B2'),
+            ('B3', 'B3'),
+            ('C1', 'C1'),
+            ('C2', 'C2'),
+            ('C3', 'C3'),
+        ]
+    )
+
+class UserGrade(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE)
+    grade = models.ForeignKey(BankGrade, on_delete=models.CASCADE, null=True, blank=True)
+    achieved_at = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(max_length=24, choices=[
+        ("cancelled", "cancelled"),
+        ("in_progress", "in_progress"),
+        ("completed", "completed"),
+    ], default="in_progress")
+
+
+class Transaction(models.Model):
+    user_wallet = models.ForeignKey(UserWallet, on_delete=models.CASCADE)
+    amount = models.FloatField()
+    transaction_type = models.CharField(max_length=24, choices=[
+        ('incremental', 'incremental'),
+        ('decremental', 'decremental'),
+    ])
+    description = models.TextField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+
+class Loan(models.Model):
+    user_wallet = models.ForeignKey(UserWallet, on_delete=models.CASCADE)
+    user_grade = models.ForeignKey(UserGrade, on_delete=models.CASCADE, null=True, blank=True)
+    amount = models.FloatField(default=0)
+    status = models.CharField(max_length=24, choices=[
+        ("cancelled", "cancelled"),
+        ("in_progress", "in_progress"),
+        ("completed", "completed"),
+    ], default="in_progress")
+    created_at = models.DateTimeField(auto_now_add=True)
+    cancelled_at = models.DateTimeField(null=True, blank=True)
+
+
+
+class Installment(models.Model):
+    loan = models.ForeignKey(Loan, on_delete=models.CASCADE)
+    installment_number = models.IntegerField()
+    amount_due = models.FloatField()
+    paid_amount = models.FloatField(default=0)
+    due_date = models.DateTimeField(null=True, blank=True)
+    status = models.CharField(max_length=24, choices=[
+        ("paid", "paid"),
+        ("unpaid", "unpaid"),
+    ], default="unpaid")
+    paid_bank = models.CharField(max_length=100, null=True, blank=True)
+    paid_at = models.DateTimeField(null=True, blank=True)
+
+    def calculate_penalty(self):
+        if self.status == "paid" or not self.due_date:
+            return 0.0
+
+        today = timezone.now().date()
+        delay_days = (today - self.due_date.date()).days
+
+        if delay_days <= 0:
+            return 0.0
+
+        return round((self.amount_due / 3000) * delay_days, 2)
+
+    def update_penalty(self):
+        self.penalty = self.calculate_penalty()
+        self.save()
+
+
+
+class Penalty(models.Model):
+    installment = models.ForeignKey("Installment", on_delete=models.CASCADE, related_name="penalties")
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    date = models.DateTimeField(auto_now_add=True)
+    reason = models.TextField()
