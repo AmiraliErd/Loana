@@ -14,16 +14,16 @@ services:
       - db
     environment:
       - DEBUG=0
-      - DJANGO_ALLOWED_HOSTS=localhost 127.0.0.1 [آی‌پی یا دامنه سرور]
+      - DJANGO_ALLOWED_HOSTS=localhost 127.0.0.1 
       - DJANGO_SECRET_KEY=supersecretkey
 
   db:
     image: postgres:15
     restart: always
     environment:
-      POSTGRES_DB=loana
-      POSTGRES_USER=loana_user
-      POSTGRES_PASSWORD=loana_pass
+      - POSTGRES_DB=loana
+      - POSTGRES_USER=loana_user
+      - POSTGRES_PASSWORD=loana_pass
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
