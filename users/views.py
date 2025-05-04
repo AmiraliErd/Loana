@@ -74,14 +74,16 @@ class SendOTPView(APIView):
             return Response({
                 "message": "با موفقیت ارسال شد",
                 "otp_code": code,  # برای تست
-                "otp_for": otp_for
+                "otp_for": otp_for,
+                "code_expires_at": timezone.now() + datetime.timedelta(minutes=2)
             }, status=status.HTTP_200_OK)
         else:
             return Response({
                 "message": "ارسال کد با خطایی مواجه شد.",
                 "otp_code": code,
-                "otp_for": otp_for
-            }, status=status.HTTP_400_BAD_REQUEST)
+                "otp_for": otp_for,
+                "code_expires_at": timezone.now() + datetime.timedelta(minutes=2)
+            }, status=status.HTTP_200_OK)
 
 
 class UserRegisterView(APIView):
@@ -124,7 +126,9 @@ class SendEmailOtpView(APIView):
             # ارسال ایمیل واقعی در صورت نیاز
             # send_email_otp(email, otp_code)
 
-            return Response({"detail": "کد تأیید ارسال شد.", "otp_code": otp_code}, status=status.HTTP_200_OK)
+            return Response({"detail": "کد تأیید ارسال شد.",
+                             "otp_code": otp_code,
+                             "code_expires_at": otp_expire}, status=status.HTTP_200_OK)
 
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
