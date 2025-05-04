@@ -7,6 +7,7 @@ from rest_framework.permissions import IsAuthenticated
 import random
 from finance.models import UserGrade, Loan, BankGrade
 from finance.serializers import CreditRequestSerializer
+from django.core.exceptions import ObjectDoesNotExist
 
 
 class CreditRequestView(APIView):
@@ -37,14 +38,6 @@ class CreditResultView(APIView):
         selected_bank_grade = random.choice(all_grades)
         grade_code = selected_bank_grade.grade
 
-        if grade_code.startswith('A'):
-            amount = 10
-        elif grade_code.startswith('B'):
-            amount = 7.5
-        elif grade_code.startswith('C'):
-            amount = 6
-        else:
-            return Response({"detail": "گرید انتخاب شده نامعتبر است."}, status=status.HTTP_400_BAD_REQUEST)
 
         # به‌روزرسانی UserGrade
         user_grade.grade = selected_bank_grade
@@ -54,12 +47,63 @@ class CreditResultView(APIView):
 
         # به‌روزرسانی Loan
         loan = Loan.objects.get(user_grade=user_grade)
-        loan.amount = amount
         loan.save()
 
         return Response({
             "message": "اعتبارسنجی تا ۲۴ ساعت اعتبار دارد.",
             "grade": grade_code,
-            "amount": amount,
             "achieved_at": user_grade.achieved_at
         })
+
+
+class SelectCreditAmountView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        amount = request.data.get("amount")
+
+        try:
+            amount = float(amount)
+            if amount <= 0:
+                raise ValueError
+        except (TypeError, ValueError):
+            return Response({"detail": "مقدار اعتبار باید یک عدد مثبت باشد."}, status=status.HTTP_400_BAD_REQUEST)
+
+        user = request.user
+
+        user_grade = UserGrade.objects.filter(user=user, status='completed').order_by('-achieved_at').first()
+
+        if not user_grade:
+            return Response({"detail": "گرید اعتباری معتبری یافت نشد."}, status=status.HTTP_400_BAD_REQUEST)
+
+        grade_code = user_grade.grade.grade
+
+        if grade_code.startswith('A'):
+            max_amount = 10
+        elif grade_code.startswith('B'):
+            max_amount = 7.5
+        elif grade_code.startswith('C'):
+            max_amount = 5
+        else:
+            return Response({"detail": "گرید کاربر نامعتبر است."}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+        if amount > max_amount:
+            return Response({
+                "detail": f"سقف اعتبار برای گرید شما {max_amount} گرم طلا است."
+            }, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            loan = Loan.objects.get(user_grade=user_grade)
+        except ObjectDoesNotExist:
+            return Response({"detail": "وامی برای گرید فعلی کاربر یافت نشد."}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+        loan.amount = amount
+        loan.save()
+
+        return Response({
+            "message": "میزان اعتبار با موفقیت ثبت شد.",
+            "amount": amount,
+            "max_amount": max_amount
+        })
+
+
