@@ -9,7 +9,10 @@ class CreditRequestSerializer(serializers.Serializer):
         user = self.context['request'].user
 
         if UserGrade.objects.filter(user=user, status='in_progress').exists():
-            raise serializers.ValidationError("شما در حال حاضر یک درخواست اعتبار در حال بررسی دارید.")
+            raise serializers.ValidationError("هنوز گرید شما تعیین نشده است")
+
+        if Loan.objects.filter(user_grade__user=user, status='in_progress'):
+            raise serializers.ValidationError("شما هم اکنون یک درخواست اعتبار در حال بررسی دارید.")
 
         return attrs
 

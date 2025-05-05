@@ -5,7 +5,9 @@ from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 import random
-from finance.models import UserGrade, Loan, BankGrade
+from datetime import timedelta
+from dateutil.relativedelta import relativedelta
+from finance.models import UserGrade, Loan, BankGrade, Installment
 from finance.serializers import CreditRequestSerializer
 from django.core.exceptions import ObjectDoesNotExist
 
@@ -107,3 +109,44 @@ class SelectCreditAmountView(APIView):
         })
 
 
+class CreateInstallmentsView(APIView):
+    def post(self, request):
+        user = request.user
+        num_installments = int(request.data.get("installments", 0))
+
+        if not 1 <= num_installments <= 6:
+            return Response({"detail": "لطفا تعداد اقساط را بین 1 تا 6 ماه انتخاب کنید"}, status=status.HTTP_400_BAD_REQUEST)
+
+        # آخرین گرید تکمیل‌شده‌ی کاربر
+        user_grade = UserGrade.objects.filter(user=user, status="completed").order_by('-achieved_at').first()
+        if not user_grade:
+            return Response({"detail": "شما هنوز گریدی دریافت نکرده اید"}, status=status.HTTP_400_BAD_REQUEST)
+
+        # پیدا کردن Loan فعال
+        loan = Loan.objects.filter(user_grade__user=user, status="in_progress").order_by('-created_at').first()
+        if not loan:
+            return Response({"detail": "شما اعتبار سنجی تایید شده ای ندارید"}, status=status.HTTP_400_BAD_REQUEST)
+
+        # محاسبه مبلغ هر قسط
+        amount = float(loan.amount)
+        gold_price = 8000000
+        total_amount = amount * gold_price
+        total_parts = num_installments + 1
+        amount_due = total_amount / total_parts
+
+        now = timezone.now()
+
+        for i in range(1, total_parts + 1):
+            if i == 1:  # پیش‌قسط
+                due_date = now + timedelta(hours=12)
+            else:  # اقساط بعدی
+                due_date = now + relativedelta(months=i - 1)
+
+            Installment.objects.create(
+                loan=loan,
+                installment_number=i,
+                amount_due=amount_due,
+                due_date=due_date,
+            )
+
+        return Response({"detail": "Installments created successfully."}, status=status.HTTP_201_CREATED)
