@@ -82,7 +82,7 @@ class Loan(models.Model):
 
 
 class Installment(models.Model):
-    loan = models.ForeignKey(Loan, on_delete=models.CASCADE)
+    loan = models.ForeignKey(Loan, on_delete=models.CASCADE, related_name="installments")
     installment_number = models.IntegerField()
     amount_due = models.FloatField()
     paid_amount = models.FloatField(default=0)
@@ -93,6 +93,7 @@ class Installment(models.Model):
     ], default="unpaid")
     paid_bank = models.CharField(max_length=100, null=True, blank=True)
     paid_at = models.DateTimeField(null=True, blank=True)
+    debt = models.BigIntegerField(null=True, blank=True)
 
     def calculate_penalty(self):
         if self.status == "paid" or not self.due_date:
