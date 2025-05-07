@@ -31,11 +31,11 @@ environ.Env.read_env(os.path.join(BASE_DIR, ".env"))
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = env("DJANGO_SECRET_KEY")
+SECRET_KEY = "django-insecure-ry6yw_kg2=_i+yv$@at(x+(z82$qty%0(ae)ix#ib4b5znta-9"
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = env("DEBUG")
-ALLOWED_HOSTS =  ['185.79.97.38', 'localhost', '127.0.0.1']
+DEBUG = True
+ALLOWED_HOSTS = ["*"]
 
 # Application definition
 
@@ -111,28 +111,28 @@ WSGI_APPLICATION = 'Loana.wsgi.application'
 
 
 # #? Docker DB Settings:
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': env("POSTGRES_DB"),
-        'USER': env("POSTGRES_USER"),
-        'PASSWORD': env("POSTGRES_PASSWORD"),
-        'HOST': 'db',  # اسم سرویس توی docker-compose
-        'PORT': '5432',
-    }
-}
-
-
 # DATABASES = {
 #     'default': {
 #         'ENGINE': 'django.db.backends.postgresql',
-#         'NAME': 'loan-django',
-#         'USER': 'amirali_erd',
-#         'PASSWORD': 'amir1234',
-#         'HOST': 'localhost',
+#         'NAME': env("POSTGRES_DB"),
+#         'USER': env("POSTGRES_USER"),
+#         'PASSWORD': env("POSTGRES_PASSWORD"),
+#         'HOST': 'db',  # اسم سرویس توی docker-compose
 #         'PORT': '5432',
 #     }
 # }
+
+
+DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': 'loan-django',
+        'USER': 'amirali_erd',
+        'PASSWORD': 'amir1234',
+        'HOST': 'localhost',
+        'PORT': '5432',
+    }
+}
 
 # Password validation
 # https://docs.djangoproject.com/en/5.2/ref/settings/#auth-password-validators

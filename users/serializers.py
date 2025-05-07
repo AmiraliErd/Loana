@@ -53,12 +53,10 @@ class UserRegisterSerializer(serializers.Serializer):
 class LoginSerializer(serializers.Serializer):
     phone_number = serializers.CharField()
     otp_code = serializers.CharField()
-    password = serializers.CharField(required=False, allow_blank=True)
 
     def validate(self, attrs):
         phone_number = attrs.get("phone_number")
         otp_code = attrs.get("otp_code")
-        password = attrs.get("password", None)
 
         try:
             otp = OTP.objects.get(phone_number=phone_number, otp_code=otp_code, otp_for="login")
@@ -68,7 +66,6 @@ class LoginSerializer(serializers.Serializer):
         if otp.otp_expire < timezone.now():
             raise serializers.ValidationError("کد منقضی شده است")
 
-        # بررسی وجود کاربر
         try:
             user = User.objects.get(phone_number=phone_number)
         except User.DoesNotExist:
@@ -76,18 +73,20 @@ class LoginSerializer(serializers.Serializer):
 
         # بررسی ورود دو مرحله‌ای
         if user.is_2fa:
-            if not password:
-                raise serializers.ValidationError({"two_factor": "برای ورود باید رمز عبور نیز ارسال شود"})
-            if not user.check_password(password):
-                raise serializers.ValidationError("رمز عبور اشتباه است")
-
-        refresh = RefreshToken.for_user(user)
-        return {
-            "tokens": {
-                "access": str(refresh.access_token),
-                "refresh": str(refresh),
+            return {
+                "is_2fa": True,
+                "message": "رمز عبور را وارد کنید",
             }
-        }
+
+        else:
+            refresh = RefreshToken.for_user(user)
+            return {
+                "is_2fa": False,
+                "tokens": {
+                    "access": str(refresh.access_token),
+                    "refresh": str(refresh),
+                }
+            }
 
 
 class EmailOtpSerializer(serializers.Serializer):
