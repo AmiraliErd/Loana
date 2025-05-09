@@ -80,7 +80,12 @@ class InstallmentSerializer(serializers.ModelSerializer):
             return f"{obj.amount_due:,} تومان"
 
     def get_debt(self, obj):
-        unpaid_installments = obj.loan.installments.filter(status='unpaid')
-        total_price = sum(i.amount_due for i in unpaid_installments)
-        total_penalty = sum(i.calculate_penalty() for i in unpaid_installments)
-        return f"{total_price + total_penalty:,} تومان"
+        if obj.status == 'paid':
+            # برای اقساط پرداخت‌شده از مقدار ذخیره‌شده استفاده شود
+            return f"{obj.debt_snapshot:,} تومان" if obj.debt_snapshot else None
+        else:
+            # برای اقساط پرداخت‌نشده بدهی لحظه‌ای محاسبه شود
+            unpaid_installments = obj.loan.installments.filter(status='unpaid')
+            total_price = sum(i.amount_due for i in unpaid_installments)
+            total_penalty = sum(i.calculate_penalty() for i in unpaid_installments)
+            return f"{total_price + total_penalty:,} تومان"

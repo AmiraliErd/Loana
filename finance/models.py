@@ -93,7 +93,7 @@ class Installment(models.Model):
     ], default="unpaid")
     paid_bank = models.CharField(max_length=100, null=True, blank=True)
     paid_at = models.DateTimeField(null=True, blank=True)
-    debt = models.BigIntegerField(null=True, blank=True)
+    debt_snapshot = models.FloatField(null=True, blank=True)
 
     def calculate_penalty(self):
         if self.status == "paid" or not self.due_date:
@@ -111,6 +111,18 @@ class Installment(models.Model):
         self.penalty = self.calculate_penalty()
         self.save()
 
+    def mark_as_paid(self):
+        if self.status == 'paid':
+            return "قبلاً پرداخت شده"
+
+        unpaid_installments = self.loan.installments.filter(status='unpaid')
+        total_price = sum(i.amount_due for i in unpaid_installments)
+        total_penalty = sum(i.calculate_penalty() for i in unpaid_installments)
+
+        self.debt_snapshot = total_price + total_penalty
+        self.status = 'paid'
+        self.paid_at = timezone.now()
+        self.save()
 
 
 class Penalty(models.Model):
