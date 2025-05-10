@@ -36,10 +36,7 @@ SECRET_KEY = env("DJANGO_SECRET_KEY")
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = env("DEBUG")
 ALLOWED_HOSTS =  ['185.79.97.38', 'localhost', '127.0.0.1']
-<<<<<<< Updated upstream
-=======
 
->>>>>>> Stashed changes
 
 # Application definition
 
@@ -235,24 +232,10 @@ SIMPLE_JWT = {
     "SLIDING_TOKEN_REFRESH_SERIALIZER": "rest_framework_simplejwt.serializers.TokenRefreshSlidingSerializer",
 }
 
-
-<<<<<<< Updated upstream
 CRON_CLASSES = [
     "finance.cron.CancelExpiredLoansJob",
 ]
 
-
-CORS_ALLOWED_ORIGINS = [
-    "https://example.com",
-    "https://sub.example.com",
-    "http://localhost:8080",
-    "http://127.0.0.1:9000",
-    "http://localhost:3080",
-    "http://127.0.0.1:3000",
-]
-
 CORS_ALLOW_ALL_ORIGINS = True
 
-=======
-CORS_ALLOW_ALL_ORIGINS = True
->>>>>>> Stashed changes
+
