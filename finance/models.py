@@ -107,26 +107,62 @@ class Installment(models.Model):
 
         return round((self.amount_due / 3000) * delay_days, 2)
 
-    def update_penalty(self):
-        self.penalty = self.calculate_penalty()
-        self.save()
+    def update_or_create_penalty(self):
+        if self.status == "paid":
+            if hasattr(self, "penalty"):
+                return self.penalty
+            return None
+
+        penalty_amount = self.calculate_penalty()
+        if penalty_amount == 0:
+            return 0.0
+
+        now = timezone.now()
+        days_late = (now.date() - self.due_date.date()).days
+        reason = f"{days_late} روز تأخیر"
+
+        if hasattr(self, "penalty"):
+            if self.penalty.amount == penalty_amount:
+                return self.penalty
+            else:
+                self.penalty.amount = penalty_amount
+                self.penalty.date = now
+                self.penalty.reason = reason
+                self.penalty.save()
+        else:
+            self.penalty = Penalty.objects.create(
+                installment=self,
+                amount=penalty_amount,
+                date=now,
+                reason=reason
+            )
+
+        return self.penalty
 
     def mark_as_paid(self):
         if self.status == 'paid':
             return "قبلاً پرداخت شده"
 
-        unpaid_installments = self.loan.installments.filter(status='unpaid')
-        total_price = sum(i.amount_due for i in unpaid_installments)
-        total_penalty = sum(i.calculate_penalty() for i in unpaid_installments)
+        unpaid_installments = self.loan.installments.filter(status='unpaid').exclude(id=self.id)
+
+        total_price = 0
+        total_penalty = 0
+
+        for installment in unpaid_installments:
+            penalty = installment.update_or_create_penalty()
+            penalty_amount = penalty.amount if penalty else 0
+            total_price += installment.amount_due
+            total_penalty += penalty_amount
 
         self.debt_snapshot = total_price + total_penalty
         self.status = 'paid'
         self.paid_at = timezone.now()
         self.save()
+        return "پرداخت با موفقیت انجام شد"
 
 
 class Penalty(models.Model):
-    installment = models.ForeignKey("Installment", on_delete=models.CASCADE, related_name="penalties")
-    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    installment = models.OneToOneField(Installment, on_delete=models.CASCADE, related_name="penalty")
+    amount = models.FloatField()
     date = models.DateTimeField(auto_now_add=True)
     reason = models.TextField()

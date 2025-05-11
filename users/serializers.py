@@ -1,6 +1,7 @@
 from rest_framework import serializers
 from django.utils import timezone
 from users.models import User, OTP, Profile
+from finance.models import Loan, UserGrade
 from rest_framework_simplejwt.tokens import RefreshToken
 import os
 
@@ -160,6 +161,9 @@ class ChangePasswordSerializer(serializers.Serializer):
 
 class UserProfileSerializer(serializers.ModelSerializer):
     profile_img = serializers.SerializerMethodField()
+    pending_loan = serializers.SerializerMethodField()
+    grade = serializers.SerializerMethodField()
+    grade_achieved_date = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -175,7 +179,10 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "role",
             "is_2fa",
             "bank_name",
-            "profile_img"
+            "profile_img",
+            "pending_loan",
+            "grade",
+            "grade_achieved_date"
         ]
 
     def get_profile_img(self, obj):
@@ -189,3 +196,24 @@ class UserProfileSerializer(serializers.ModelSerializer):
 
         default_path = "media/images/default.png"
         return request.build_absolute_uri(f"/{default_path}")
+
+    def get_pending_loan(self, obj):
+        if Loan.objects.filter(user_grade__user=obj, status='in_progress').exists():
+            in_progress_loan = Loan.objects.get(user_grade__user=obj, status='in_progress')
+            return in_progress_loan.created_at
+        else:
+            return None
+
+    def get_grade(self, obj):
+        if UserGrade.objects.filter(user=obj, status='completed').exists():
+            user_grade = UserGrade.objects.get(user=obj, status='completed')
+            return user_grade.grade.grade
+        else:
+            return None
+
+    def get_grade_achieved_date(self, obj):
+        if UserGrade.objects.filter(user=obj, status='completed').exists():
+            user_grade = UserGrade.objects.get(user=obj, status='completed')
+            return user_grade.achieved_at
+        else:
+            return None

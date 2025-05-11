@@ -70,22 +70,28 @@ class InstallmentSerializer(serializers.ModelSerializer):
             return obj.due_date.strftime("%Y/%m/%d") if obj.due_date else None
 
     def get_amount_due(self, obj):
-        if obj.status == 'paid':
-            return f"{obj.amount_due:,} تومان"
-        else:
-            penalty = obj.calculate_penalty()
-            total_price = obj.amount_due + penalty
-            if penalty > 0:
-                return f"{obj.amount_due:,} + {penalty:,} (جریمه دیرکرد)"
-            return f"{obj.amount_due:,} تومان"
+        penalty = obj.update_or_create_penalty()
+        penalty_amount = penalty.amount if penalty else 0
+
+        print(penalty_amount)
+        total = obj.amount_due + penalty_amount
+        if penalty_amount > 0:
+            return f"{obj.amount_due:,} + {penalty_amount:,} (جریمه دیرکرد)"
+        return f"{total:,} تومان"
 
     def get_debt(self, obj):
         if obj.status == 'paid':
-            # برای اقساط پرداخت‌شده از مقدار ذخیره‌شده استفاده شود
             return f"{obj.debt_snapshot:,} تومان" if obj.debt_snapshot else None
-        else:
-            # برای اقساط پرداخت‌نشده بدهی لحظه‌ای محاسبه شود
-            unpaid_installments = obj.loan.installments.filter(status='unpaid')
-            total_price = sum(i.amount_due for i in unpaid_installments)
-            total_penalty = sum(i.calculate_penalty() for i in unpaid_installments)
-            return f"{total_price + total_penalty:,} تومان"
+
+        unpaid_installments = obj.loan.installments.filter(status='unpaid')
+
+        total_due = 0
+        total_penalty = 0
+
+        for installment in unpaid_installments:
+            penalty = installment.update_or_create_penalty()
+            penalty_amount = penalty.amount if penalty else 0
+            total_due += installment.amount_due
+            total_penalty += penalty_amount
+
+        return f"{total_due + total_penalty:,} تومان"
