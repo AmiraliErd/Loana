@@ -8,7 +8,7 @@ import random
 from datetime import timedelta
 from dateutil.relativedelta import relativedelta
 from finance.models import UserGrade, Loan, BankGrade, Installment
-from finance.serializers import CreditRequestSerializer
+from finance.serializers import CreditRequestSerializer, InstallmentSerializer
 from django.core.exceptions import ObjectDoesNotExist
 
 
@@ -150,3 +150,24 @@ class CreateInstallmentsView(APIView):
             )
 
         return Response({"detail": "Installments created successfully."}, status=status.HTTP_201_CREATED)
+
+
+class UserInstallmentsView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        status_filter = request.query_params.get('status')  # can be 'paid' or 'unpaid'
+        user = request.user
+
+        installments = Installment.objects.filter(loan__user_grade__user=user)
+
+        if status_filter == 'unpaid':
+            # فقط اولین قسط باز از وام رو می‌گیریم
+            installment = installments.filter(status='unpaid').order_by('installment_number').first()
+            serializer = InstallmentSerializer(installment)
+        else:
+            if status_filter == 'paid':
+                installments = installments.filter(status='paid')
+            serializer = InstallmentSerializer(installments, many=True)
+
+        return Response(serializer.data)

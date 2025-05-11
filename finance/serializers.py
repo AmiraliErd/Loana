@@ -1,7 +1,8 @@
 from django.utils import timezone
 from jdatetime import timedelta
+from datetime import date
 from rest_framework import serializers
-from finance.models import UserGrade, Loan, Wallet, UserWallet, BankGrade
+from finance.models import UserGrade, Loan, Wallet, UserWallet, BankGrade, Installment
 
 
 class CreditRequestSerializer(serializers.Serializer):
@@ -33,3 +34,64 @@ class CreditRequestSerializer(serializers.Serializer):
 
         return {"message": "نتیجه اعتبار سنجی در پنل کاربری اعلام می‌شود",
                 "created_at": loan.created_at}
+
+
+class InstallmentSerializer(serializers.ModelSerializer):
+    period = serializers.SerializerMethodField()
+    due_date = serializers.SerializerMethodField()
+    amount_due = serializers.SerializerMethodField()
+    debt = serializers.SerializerMethodField()
+    status = serializers.CharField()
+
+    class Meta:
+        model = Installment
+        fields = [
+            'id',
+            'period',
+            'due_date',
+            'amount_due',
+            'debt',
+            'status',
+        ]
+
+    def get_period(self, obj):
+        total = obj.loan.installments.count()
+        number = obj.installment_number
+        return f"{number-1} از {total-1} قسط "
+
+    def get_due_date(self, obj):
+        if obj.status == 'paid':
+            return obj.paid_at.strftime("%Y/%m/%d") if obj.paid_at else None
+        else:
+            today = date.today()
+            if obj.due_date.date() < today:
+                delta_days = (today - obj.due_date.date()).days
+                return f"{delta_days} روز از مهلت پرداخت گذشته"
+            return obj.due_date.strftime("%Y/%m/%d") if obj.due_date else None
+
+    def get_amount_due(self, obj):
+        penalty = obj.update_or_create_penalty()
+        penalty_amount = penalty.amount if penalty else 0
+
+        print(penalty_amount)
+        total = obj.amount_due + penalty_amount
+        if penalty_amount > 0:
+            return f"{obj.amount_due:,} + {penalty_amount:,} (جریمه دیرکرد)"
+        return f"{total:,} تومان"
+
+    def get_debt(self, obj):
+        if obj.status == 'paid':
+            return f"{obj.debt_snapshot:,} تومان" if obj.debt_snapshot else None
+
+        unpaid_installments = obj.loan.installments.filter(status='unpaid')
+
+        total_due = 0
+        total_penalty = 0
+
+        for installment in unpaid_installments:
+            penalty = installment.update_or_create_penalty()
+            penalty_amount = penalty.amount if penalty else 0
+            total_due += installment.amount_due
+            total_penalty += penalty_amount
+
+        return f"{total_due + total_penalty:,} تومان"
