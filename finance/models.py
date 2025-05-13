@@ -49,6 +49,7 @@ class UserGrade(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     grade = models.ForeignKey(BankGrade, on_delete=models.CASCADE, null=True, blank=True)
     achieved_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True, null=True, blank=True)
     status = models.CharField(max_length=24, choices=[
         ("cancelled", "cancelled"),
         ("in_progress", "in_progress"),
@@ -59,6 +60,10 @@ class UserGrade(models.Model):
 class Transaction(models.Model):
     user_wallet = models.ForeignKey(UserWallet, on_delete=models.CASCADE)
     amount = models.FloatField()
+    type = models.CharField(max_length=24, null=True, blank=True, choices=[
+        ('credit', 'credit'),
+        ('installment', 'installment'),
+    ])
     transaction_type = models.CharField(max_length=24, choices=[
         ('incremental', 'incremental'),
         ('decremental', 'decremental'),
