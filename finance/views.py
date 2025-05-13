@@ -7,7 +7,7 @@ from rest_framework.permissions import IsAuthenticated
 import random
 from datetime import timedelta
 from dateutil.relativedelta import relativedelta
-from finance.models import UserGrade, UserWallet, Loan, BankGrade, Installment, Transaction
+from finance.models import UserGrade, UserWallet, Loan, BankGrade, Installment, Transaction, Penalty
 from finance.serializers import CreditRequestSerializer, InstallmentSerializer
 from django.core.exceptions import ObjectDoesNotExist
 
@@ -171,28 +171,61 @@ class PaymentView(APIView):
 
     def post(self, request):
         user = request.user
-        amount = request.data.get("amount")
         type = request.data.get("type")
+        installment_id = request.data.get("installment_id")
 
-        if not amount or not type:
-            return Response({"error": "هزینه پرداختی و دلیل پرداخت را وارد کنید"}, status=status.HTTP_400_BAD_REQUEST)
-
-        try:
-            amount = float(amount)
-        except ValueError:
-            return Response({"error": "amount باید عددی باشد"}, status=status.HTTP_400_BAD_REQUEST)
+        if not type:
+            return Response({"error": "دلیل پرداخت را وارد کنید"}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
             wallet = UserWallet.objects.get(user=user, wallet__name="cash")
         except UserWallet.DoesNotExist:
             return Response({"error": "کیف پول یافت نشد"}, status=status.HTTP_404_NOT_FOUND)
 
-        Transaction.objects.create(
-            user_wallet=wallet,
-            amount=amount,
-            type=type,
-            transaction_type="decremental",
-            description="پرداخت تستی برای " + type
-        )
+        if type == "credit":
+            Transaction.objects.create(
+                user_wallet=wallet,
+                amount=50000,
+                type="credit",
+                transaction_type="decremental",
+                description="پرداخت تستی برای درخواست اعتبار"
+            )
 
-        return Response({"message": "پرداخت تستی با موفقیت انجام شد."})
+            return Response({"message": "پرداخت تستی با موفقیت انجام شد."})
+
+        elif type == "installment":
+            if not installment_id:
+                return Response({"error": "شناسه قسط برای پرداخت قسط الزامی است."}, status=status.HTTP_400_BAD_REQUEST)
+
+            try:
+                installment = Installment.objects.get(id=installment_id)
+            except Installment.DoesNotExist:
+                return Response({"error": "قسط مورد نظر یافت نشد."}, status=status.HTTP_404_NOT_FOUND)
+
+            if installment.loan.user_grade.user != user:
+                return Response({"error": "شما مجاز به پرداخت این قسط نیستید."}, status=status.HTTP_403_FORBIDDEN)
+
+            if installment.status == "paid":
+                return Response({"message": "این قسط قبلاً پرداخت شده است."}, status=status.HTTP_400_BAD_REQUEST)
+
+            installment.update_or_create_penalty()
+
+            penalty = getattr(installment, "penalty", None)
+            penalty_amount = penalty.amount if penalty else 0
+            total_due = installment.amount_due + penalty_amount
+
+            installment.mark_as_paid()
+
+            Transaction.objects.create(
+                user_wallet=wallet,
+                amount=total_due,
+                type="installment",
+                transaction_type="decremental",
+                description=f"پرداخت قسط شماره {installment.installment_number} از وام {installment.loan.id}"
+            )
+
+            return Response({"message": "پرداخت قسط با موفقیت انجام شد."})
+
+        else:
+            return Response({"error": "نوع پرداخت نامعتبر است."}, status=status.HTTP_400_BAD_REQUEST)
+
