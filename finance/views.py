@@ -7,7 +7,7 @@ from rest_framework.permissions import IsAuthenticated
 import random
 from datetime import timedelta
 from dateutil.relativedelta import relativedelta
-from finance.models import UserGrade, Loan, BankGrade, Installment
+from finance.models import UserGrade, UserWallet, Loan, BankGrade, Installment, Transaction
 from finance.serializers import CreditRequestSerializer, InstallmentSerializer
 from django.core.exceptions import ObjectDoesNotExist
 
@@ -41,15 +41,10 @@ class CreditResultView(APIView):
         grade_code = selected_bank_grade.grade
 
 
-        # به‌روزرسانی UserGrade
         user_grade.grade = selected_bank_grade
         user_grade.status = 'completed'
         user_grade.achieved_at = timezone.now()
         user_grade.save()
-
-        # به‌روزرسانی Loan
-        loan = Loan.objects.get(user_grade=user_grade)
-        loan.save()
 
         return Response({
             "message": "اعتبارسنجی تا ۲۴ ساعت اعتبار دارد.",
@@ -94,14 +89,14 @@ class SelectCreditAmountView(APIView):
                 "detail": f"سقف اعتبار برای گرید شما {max_amount} گرم طلا است."
             }, status=status.HTTP_400_BAD_REQUEST)
 
-        try:
-            loan = Loan.objects.get(user_grade=user_grade)
-        except ObjectDoesNotExist:
-            return Response({"detail": "وامی برای گرید فعلی کاربر یافت نشد."}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        user_wallet = UserWallet.objects.get(user=user, wallet__name='gold')
 
-        loan.amount = amount
-        loan.save()
-
+        Loan.objects.create(
+            user_wallet=user_wallet,
+            user_grade=user_grade,
+            amount=amount,
+            status='in_progress'
+        )
         return Response({
             "message": "میزان اعتبار با موفقیت ثبت شد.",
             "amount": amount,
@@ -117,13 +112,11 @@ class CreateInstallmentsView(APIView):
         if not 1 <= num_installments <= 6:
             return Response({"detail": "لطفا تعداد اقساط را بین 1 تا 6 ماه انتخاب کنید"}, status=status.HTTP_400_BAD_REQUEST)
 
-        # آخرین گرید تکمیل‌شده‌ی کاربر
         user_grade = UserGrade.objects.filter(user=user, status="completed").order_by('-achieved_at').first()
         if not user_grade:
             return Response({"detail": "شما هنوز گریدی دریافت نکرده اید"}, status=status.HTTP_400_BAD_REQUEST)
 
-        # پیدا کردن Loan فعال
-        loan = Loan.objects.filter(user_grade__user=user, status="in_progress").order_by('-created_at').first()
+        loan = Loan.objects.filter(user_grade=user_grade, status="in_progress").order_by('-created_at').first()
         if not loan:
             return Response({"detail": "شما اعتبار سنجی تایید شده ای ندارید"}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -171,3 +164,35 @@ class UserInstallmentsView(APIView):
             serializer = InstallmentSerializer(installments, many=True)
 
         return Response(serializer.data)
+
+
+class PaymentView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        user = request.user
+        amount = request.data.get("amount")
+        type = request.data.get("type")
+
+        if not amount or not type:
+            return Response({"error": "هزینه پرداختی و دلیل پرداخت را وارد کنید"}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            amount = float(amount)
+        except ValueError:
+            return Response({"error": "amount باید عددی باشد"}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            wallet = UserWallet.objects.get(user=user, wallet__name="cash")
+        except UserWallet.DoesNotExist:
+            return Response({"error": "کیف پول یافت نشد"}, status=status.HTTP_404_NOT_FOUND)
+
+        Transaction.objects.create(
+            user_wallet=wallet,
+            amount=amount,
+            type=type,
+            transaction_type="decremental",
+            description="پرداخت تستی برای " + type
+        )
+
+        return Response({"message": "پرداخت تستی با موفقیت انجام شد."})
