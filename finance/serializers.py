@@ -2,18 +2,38 @@ from django.utils import timezone
 from jdatetime import timedelta
 from datetime import date
 from rest_framework import serializers
-from finance.models import UserGrade, Loan, Wallet, UserWallet, BankGrade, Installment
+from finance.models import UserGrade, Loan, Wallet, UserWallet, BankGrade, Installment, Transaction
 
 
 class CreditRequestSerializer(serializers.Serializer):
     def validate(self, attrs):
         user = self.context['request'].user
+        now = timezone.now()
+        thirty_days_ago = now - timedelta(days=30)
 
         if UserGrade.objects.filter(user=user, status='in_progress').exists():
             raise serializers.ValidationError("هنوز گرید شما تعیین نشده است")
 
         if Loan.objects.filter(user_grade__user=user, status='in_progress'):
             raise serializers.ValidationError("شما هم اکنون یک درخواست اعتبار در حال بررسی دارید.")
+
+        recent_grades = UserGrade.objects.filter(user=user, created_at__gte=thirty_days_ago)
+
+        if recent_grades.exists():
+            request_count = recent_grades.count()
+            wallet = UserWallet.objects.get(user=user, wallet__name="cash")
+            paid_count = Transaction.objects.filter(
+                user_wallet=wallet,
+                amount=50000,
+                type='credit',
+                transaction_type='decremental',
+                created_at__gte=thirty_days_ago
+            ).count()
+
+            # چون اولین درخواست رایگانه، فقط اگه تعداد درخواست‌ها > 1 باشه باید بررسی کنیم
+            if request_count > 1 and (request_count - 1) >= paid_count:
+                raise serializers.ValidationError(
+                    "برای انجام درخواست اعتبار جدید باید مبلغ 50,000 تومان واریز کنید")
 
         return attrs
 
@@ -22,18 +42,8 @@ class CreditRequestSerializer(serializers.Serializer):
 
         user_grade = UserGrade.objects.create(user=user, status='in_progress')
 
-        user_wallet = UserWallet.objects.get(user=user, wallet__name='gold')
-
-        # ساخت Loan اولیه با مبلغ صفر و وضعیت in_progress
-        loan = Loan.objects.create(
-            user_wallet=user_wallet,
-            user_grade=user_grade,
-            amount=0,
-            status='in_progress'
-        )
-
         return {"message": "نتیجه اعتبار سنجی در پنل کاربری اعلام می‌شود",
-                "created_at": loan.created_at}
+                "created_at": user_grade.created_at}
 
 
 class InstallmentSerializer(serializers.ModelSerializer):
