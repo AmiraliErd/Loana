@@ -8,7 +8,8 @@ import random
 from datetime import timedelta
 from dateutil.relativedelta import relativedelta
 from finance.models import UserGrade, UserWallet, Loan, BankGrade, Installment, Transaction, Penalty
-from finance.serializers import CreditRequestSerializer, InstallmentSerializer
+from finance.serializers import CreditRequestSerializer, InstallmentSerializer, UserGradeSerializer
+from rest_framework.pagination import PageNumberPagination
 from django.core.exceptions import ObjectDoesNotExist
 
 
@@ -53,11 +54,13 @@ class CreditResultView(APIView):
         })
 
 
-class SelectCreditAmountView(APIView):
+class SelectAmountAndInstallmentView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
+        user = request.user
         amount = request.data.get("amount")
+        num_installments = int(request.data.get("installments", 0))
 
         try:
             amount = float(amount)
@@ -66,12 +69,13 @@ class SelectCreditAmountView(APIView):
         except (TypeError, ValueError):
             return Response({"detail": "مقدار اعتبار باید یک عدد مثبت باشد."}, status=status.HTTP_400_BAD_REQUEST)
 
-        user = request.user
-
         user_grade = UserGrade.objects.filter(user=user, status='completed').order_by('-achieved_at').first()
 
         if not user_grade:
             return Response({"detail": "گرید اعتباری معتبری یافت نشد."}, status=status.HTTP_400_BAD_REQUEST)
+
+        if not 1 <= num_installments <= 6:
+            return Response({"detail": "لطفا تعداد اقساط را بین 1 تا 6 ماه انتخاب کنید"}, status=status.HTTP_400_BAD_REQUEST)
 
         grade_code = user_grade.grade.grade
 
@@ -91,37 +95,22 @@ class SelectCreditAmountView(APIView):
 
         user_wallet = UserWallet.objects.get(user=user, wallet__name='gold')
 
-        Loan.objects.create(
-            user_wallet=user_wallet,
-            user_grade=user_grade,
-            amount=amount,
-            status='in_progress'
-        )
-        return Response({
-            "message": "میزان اعتبار با موفقیت ثبت شد.",
-            "amount": amount,
-            "max_amount": max_amount
-        })
 
+        if Loan.objects.filter(user_grade__user=user, status='in_progress'):
+            return Response({"detail": "شما هم اکنون یک درخواست درحال بررسی دارید"}, status=status.HTTP_400_BAD_REQUEST)
 
-class CreateInstallmentsView(APIView):
-    def post(self, request):
-        user = request.user
-        num_installments = int(request.data.get("installments", 0))
+        else:
+            user_grade.is_accepted = True
+            user_grade.save()
 
-        if not 1 <= num_installments <= 6:
-            return Response({"detail": "لطفا تعداد اقساط را بین 1 تا 6 ماه انتخاب کنید"}, status=status.HTTP_400_BAD_REQUEST)
-
-        user_grade = UserGrade.objects.filter(user=user, status="completed").order_by('-achieved_at').first()
-        if not user_grade:
-            return Response({"detail": "شما هنوز گریدی دریافت نکرده اید"}, status=status.HTTP_400_BAD_REQUEST)
-
-        loan = Loan.objects.filter(user_grade=user_grade, status="in_progress").order_by('-created_at').first()
-        if not loan:
-            return Response({"detail": "شما اعتبار سنجی تایید شده ای ندارید"}, status=status.HTTP_400_BAD_REQUEST)
+            loan = Loan.objects.create(
+                user_wallet=user_wallet,
+                user_grade=user_grade,
+                amount=amount,
+                status='in_progress'
+            )
 
         # محاسبه مبلغ هر قسط
-        amount = float(loan.amount)
         gold_price = 8000000
         total_amount = amount * gold_price
         total_parts = num_installments + 1
@@ -142,7 +131,10 @@ class CreateInstallmentsView(APIView):
                 due_date=due_date,
             )
 
-        return Response({"detail": "Installments created successfully."}, status=status.HTTP_201_CREATED)
+        return Response({
+            "message": "میزان اعتبار و تعداد اقساط با موفقیت ثبت شدند.",
+            "max_amount": max_amount,
+        })
 
 
 class UserInstallmentsView(APIView):
@@ -178,18 +170,29 @@ class PaymentView(APIView):
             return Response({"error": "دلیل پرداخت را وارد کنید"}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
-            wallet = UserWallet.objects.get(user=user, wallet__name="cash")
+            user_wallet = UserWallet.objects.get(user=user, wallet__name="cash")
         except UserWallet.DoesNotExist:
             return Response({"error": "کیف پول یافت نشد"}, status=status.HTTP_404_NOT_FOUND)
 
         if type == "credit":
+            amount = 50000
+
+            # شارژ کیف پول
+            user_wallet.wallet.amount += amount
+            print(user_wallet.wallet.amount)
+            user_wallet.wallet.save()
+
             Transaction.objects.create(
-                user_wallet=wallet,
-                amount=50000,
+                user_wallet=user_wallet,
+                amount=amount,
                 type="credit",
                 transaction_type="decremental",
                 description="پرداخت تستی برای درخواست اعتبار"
             )
+
+            # کسر از کیف پول
+            user_wallet.wallet.amount -= amount
+            user_wallet.wallet.save()
 
             return Response({"message": "پرداخت تستی با موفقیت انجام شد."})
 
@@ -214,18 +217,40 @@ class PaymentView(APIView):
             penalty_amount = penalty.amount if penalty else 0
             total_due = installment.amount_due + penalty_amount
 
+            user_wallet.wallet.amount += total_due
+            print("user wallet after charge:", user_wallet.wallet.amount)
+            user_wallet.wallet.save()
+
             installment.mark_as_paid()
 
             Transaction.objects.create(
-                user_wallet=wallet,
+                user_wallet=user_wallet,
                 amount=total_due,
                 type="installment",
                 transaction_type="decremental",
                 description=f"پرداخت قسط شماره {installment.installment_number} از وام {installment.loan.id}"
             )
 
+            user_wallet.wallet.amount -= total_due
+            print("user wallet after discharge:", user_wallet.wallet.amount)
+            user_wallet.wallet.save()
+
             return Response({"message": "پرداخت قسط با موفقیت انجام شد."})
 
         else:
             return Response({"error": "نوع پرداخت نامعتبر است."}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class UserGradeListView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        user = request.user
+        queryset = UserGrade.objects.filter(user=user).order_by('-created_at')
+
+        paginator = PageNumberPagination()
+        result = paginator.paginate_queryset(queryset, request)
+        serializer = UserGradeSerializer(result, many=True)
+
+        return paginator.get_paginated_response(serializer.data)
 

@@ -22,6 +22,7 @@ class Wallet(models.Model):
         ('gold', 'gold'),
         ('silver', 'silver'),
     ])
+    amount = models.FloatField(default=0)
 
 
 class UserWallet(models.Model):
@@ -55,6 +56,7 @@ class UserGrade(models.Model):
         ("in_progress", "in_progress"),
         ("completed", "completed"),
     ], default="in_progress")
+    is_accepted = models.BooleanField(default=False)
 
 
 class Transaction(models.Model):
