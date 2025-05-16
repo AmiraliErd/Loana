@@ -199,21 +199,21 @@ class UserProfileSerializer(serializers.ModelSerializer):
 
     def get_pending_loan(self, obj):
         if Loan.objects.filter(user_grade__user=obj, status='in_progress').exists():
-            in_progress_loan = Loan.objects.get(user_grade__user=obj, status='in_progress')
+            in_progress_loan = Loan.objects.filter(user_grade__user=obj, status='in_progress').last()
             return in_progress_loan.created_at
         else:
             return None
 
     def get_grade(self, obj):
         if UserGrade.objects.filter(user=obj, status='completed').exists():
-            user_grade = UserGrade.objects.get(user=obj, status='completed')
+            user_grade = UserGrade.objects.filter(user=obj, status='completed').last()
             return user_grade.grade.grade
         else:
             return None
 
     def get_grade_achieved_date(self, obj):
         if UserGrade.objects.filter(user=obj, status='completed').exists():
-            user_grade = UserGrade.objects.get(user=obj, status='completed')
+            user_grade = UserGrade.objects.filter(user=obj, status='completed').last()
             return user_grade.achieved_at
         else:
             return None

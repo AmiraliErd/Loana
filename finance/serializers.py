@@ -31,7 +31,7 @@ class CreditRequestSerializer(serializers.Serializer):
             ).count()
 
             # چون اولین درخواست رایگانه، فقط اگه تعداد درخواست‌ها > 1 باشه باید بررسی کنیم
-            if request_count > 1 and (request_count - 1) >= paid_count:
+            if request_count >= 1 and (request_count - 1) >= paid_count:
                 raise serializers.ValidationError(
                     "برای انجام درخواست اعتبار جدید باید مبلغ 50,000 تومان واریز کنید")
 
@@ -105,3 +105,11 @@ class InstallmentSerializer(serializers.ModelSerializer):
             total_penalty += penalty_amount
 
         return f"{total_due + total_penalty:,} تومان"
+
+
+class UserGradeSerializer(serializers.ModelSerializer):
+    grade = serializers.CharField(source="grade.grade")
+
+    class Meta:
+        model = UserGrade
+        exclude = ("user",)
