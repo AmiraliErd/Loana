@@ -108,8 +108,21 @@ class InstallmentSerializer(serializers.ModelSerializer):
 
 
 class UserGradeSerializer(serializers.ModelSerializer):
-    grade = serializers.CharField(source="grade.grade")
+    grade = serializers.SerializerMethodField()
 
     class Meta:
         model = UserGrade
         exclude = ("user",)
+
+    def get_grade(self, obj):
+        if obj.grade:
+            return obj.grade.grade
+        return None
+
+
+class TransactionSerializer(serializers.ModelSerializer):
+    user_wallet = serializers.CharField(source="user_wallet.wallet.name")
+
+    class Meta:
+        model = Transaction
+        fields = "__all__"

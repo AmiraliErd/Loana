@@ -8,7 +8,7 @@ import random
 from datetime import timedelta
 from dateutil.relativedelta import relativedelta
 from finance.models import UserGrade, UserWallet, Loan, BankGrade, Installment, Transaction, Penalty
-from finance.serializers import CreditRequestSerializer, InstallmentSerializer, UserGradeSerializer
+from finance.serializers import CreditRequestSerializer, InstallmentSerializer, UserGradeSerializer, TransactionSerializer
 from rest_framework.pagination import PageNumberPagination
 from django.core.exceptions import ObjectDoesNotExist
 
@@ -100,6 +100,8 @@ class SelectAmountAndInstallmentView(APIView):
             return Response({"detail": "شما هم اکنون یک درخواست درحال بررسی دارید"}, status=status.HTTP_400_BAD_REQUEST)
 
         else:
+            user_wallet.blocked_amount = amount
+            user_wallet.save()
             user_grade.is_accepted = True
             user_grade.save()
 
@@ -178,9 +180,9 @@ class PaymentView(APIView):
             amount = 50000
 
             # شارژ کیف پول
-            user_wallet.wallet.amount += amount
-            print(user_wallet.wallet.amount)
-            user_wallet.wallet.save()
+            user_wallet.amount += amount
+            print("user wallet after charge:", user_wallet.amount)
+            user_wallet.save()
 
             Transaction.objects.create(
                 user_wallet=user_wallet,
@@ -191,8 +193,9 @@ class PaymentView(APIView):
             )
 
             # کسر از کیف پول
-            user_wallet.wallet.amount -= amount
-            user_wallet.wallet.save()
+            user_wallet.amount -= amount
+            print("user wallet after discharge:", user_wallet.amount)
+            user_wallet.save()
 
             return Response({"message": "پرداخت تستی با موفقیت انجام شد."})
 
@@ -217,9 +220,9 @@ class PaymentView(APIView):
             penalty_amount = penalty.amount if penalty else 0
             total_due = installment.amount_due + penalty_amount
 
-            user_wallet.wallet.amount += total_due
-            print("user wallet after charge:", user_wallet.wallet.amount)
-            user_wallet.wallet.save()
+            user_wallet.amount += total_due
+            print("user wallet after charge:", user_wallet.amount)
+            user_wallet.save()
 
             installment.mark_as_paid()
 
@@ -231,9 +234,21 @@ class PaymentView(APIView):
                 description=f"پرداخت قسط شماره {installment.installment_number} از وام {installment.loan.id}"
             )
 
-            user_wallet.wallet.amount -= total_due
-            print("user wallet after discharge:", user_wallet.wallet.amount)
-            user_wallet.wallet.save()
+            user_wallet.amount -= total_due
+            print("user wallet after discharge:", user_wallet.amount)
+            user_wallet.save()
+
+            # اگر این قسط، آخرین قسط وام بود کیف پول طلا آزاد شود
+            is_last_installment = not installment.loan.installments.filter(status="unpaid").exclude(id=installment.id).exists()
+
+            if is_last_installment:
+                gold_wallet = UserWallet.objects.get(user=user, wallet__name='gold')
+                loan = Loan.objects.get(user_wallet=gold_wallet, status="in_progress")
+                loan.status = "completed"
+                loan.save()
+                gold_wallet.blocked_amount -= loan.amount
+                gold_wallet.amount += loan.amount
+                gold_wallet.save()
 
             return Response({"message": "پرداخت قسط با موفقیت انجام شد."})
 
@@ -254,3 +269,61 @@ class UserGradeListView(APIView):
 
         return paginator.get_paginated_response(serializer.data)
 
+
+class TransactionListView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        user = request.user
+        queryset = Transaction.objects.filter(user_wallet__user=user).order_by('-created_at')
+
+        paginator = PageNumberPagination()
+        result = paginator.paginate_queryset(queryset, request)
+        serializer = TransactionSerializer(result, many=True)
+
+        return paginator.get_paginated_response(serializer.data)
+
+
+class SellGoldView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        user = request.user
+        amount = float(request.data.get("amount"))
+
+        if not amount:
+            return Response({"error": "مقدار طلای مورد نظر برای فروش الزامی است."}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            if amount <= 0:
+                raise ValueError
+        except ValueError:
+            return Response({"error": "مقدار وارد شده نامعتبر است."}, status=status.HTTP_400_BAD_REQUEST)
+
+        gold_wallet = UserWallet.objects.get(user=user, wallet__name="gold")
+        cash_wallet = UserWallet.objects.get(user=user, wallet__name="cash")
+
+        if amount > gold_wallet.amount:
+            return Response({"error": "مقدار طلای کیف پول شما کافی نیست"}, status=status.HTTP_400_BAD_REQUEST)
+        else:
+            gold_price = 8000000
+            received_cash = amount * gold_price
+
+            gold_wallet.amount -= amount
+            gold_wallet.save()
+
+            cash_wallet.amount += received_cash
+            cash_wallet.save()
+
+            Transaction.objects.create(
+                user_wallet=cash_wallet,
+                amount=received_cash,
+                transaction_type="incremental",
+                description=f"نقد کردن {gold_wallet.amount} طلا"
+            )
+
+        return Response({
+            "message": "طلای شما با موفقیت نقد شد",
+            "sold_grams": amount,
+            "received_cash": received_cash
+        }, status=status.HTTP_200_OK)
