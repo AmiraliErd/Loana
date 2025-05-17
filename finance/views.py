@@ -100,6 +100,8 @@ class SelectAmountAndInstallmentView(APIView):
             return Response({"detail": "شما هم اکنون یک درخواست درحال بررسی دارید"}, status=status.HTTP_400_BAD_REQUEST)
 
         else:
+            user_wallet.amount = amount
+            user_wallet.save()
             user_grade.is_accepted = True
             user_grade.save()
 
@@ -235,6 +237,16 @@ class PaymentView(APIView):
             user_wallet.amount -= total_due
             print("user wallet after discharge:", user_wallet.amount)
             user_wallet.save()
+
+            # اگر این قسط، آخرین قسط وام بود کیف پول طلا آزاد شود
+            is_last_installment = not installment.loan.installments.filter(status="unpaid").exclude(id=installment.id).exists()
+
+            if is_last_installment:
+                gold_wallet = UserWallet.objects.get(user=user, wallet__name='gold')
+                loan = Loan.objects.get(user_wallet=gold_wallet, status="in_progress")
+                gold_wallet.amount = loan.amount
+                gold_wallet.is_blocked = False
+                gold_wallet.save()
 
             return Response({"message": "پرداخت قسط با موفقیت انجام شد."})
 
