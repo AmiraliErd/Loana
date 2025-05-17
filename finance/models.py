@@ -22,12 +22,12 @@ class Wallet(models.Model):
         ('gold', 'gold'),
         ('silver', 'silver'),
     ])
-    amount = models.FloatField(default=0)
 
 
 class UserWallet(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE,)
     wallet = models.ForeignKey(Wallet, on_delete=models.CASCADE)
+    amount = models.FloatField(default=0)
 
 
 class BankGrade(models.Model):

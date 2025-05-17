@@ -1,7 +1,7 @@
 from django_cron import CronJobBase, Schedule
 from datetime import timedelta
 from django.utils import timezone
-from finance.models import Loan
+from finance.models import Loan, UserGrade
 
 class CancelExpiredLoansJob(CronJobBase):
     RUN_EVERY_MINS = 15
@@ -12,12 +12,14 @@ class CancelExpiredLoansJob(CronJobBase):
     def do(self):
         now = timezone.now()
 
-        loans_no_installments = Loan.objects.filter(status="in_progress", created_at__lte=now - timedelta(hours=12)).exclude(installment__isnull=False)
+        not_accepted_grades = UserGrade.objects.filter(
+            status="completed",
+            is_accepted="false",
+            achieved_at__lte=now - timedelta(hours=12))
 
-        for loan in loans_no_installments:
-            loan.status = "cancelled"
-            loan.cancelled_at = now
-            loan.save()
+        for user_grade in not_accepted_grades:
+            user_grade.status = "cancelled"
+            user_grade.save()
 
         loans_with_unpaid_pishghest = Loan.objects.filter(
             status="in_progress",
@@ -27,6 +29,8 @@ class CancelExpiredLoansJob(CronJobBase):
         )
 
         for loan in loans_with_unpaid_pishghest:
+            loan.user_grade.status = "cancelled"
+            loan.user_grade.save()
             loan.status = "cancelled"
             loan.cancelled_at = now
             loan.save()

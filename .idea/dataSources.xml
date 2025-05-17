@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <project version="4">
   <component name="DataSourceManagerImpl" format="xml" multifile-model="true">
-    <data-source source="LOCAL" name="loan-django@localhost" uuid="119d1724-2cc9-47c0-8dff-713544f2ffbc">
+    <data-source source="LOCAL" name="loan-django@localhost" uuid="784f97b3-3fd1-4b8b-85d6-ffc1b8be6f38">
       <driver-ref>postgresql</driver-ref>
       <synchronize>true</synchronize>
       <jdbc-driver>org.postgresql.Driver</jdbc-driver>

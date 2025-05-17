@@ -113,3 +113,11 @@ class UserGradeSerializer(serializers.ModelSerializer):
     class Meta:
         model = UserGrade
         exclude = ("user",)
+
+
+class TransactionSerializer(serializers.ModelSerializer):
+    user_wallet = serializers.CharField(source="user_wallet.wallet.name")
+
+    class Meta:
+        model = Transaction
+        fields = "__all__"

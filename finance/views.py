@@ -8,7 +8,7 @@ import random
 from datetime import timedelta
 from dateutil.relativedelta import relativedelta
 from finance.models import UserGrade, UserWallet, Loan, BankGrade, Installment, Transaction, Penalty
-from finance.serializers import CreditRequestSerializer, InstallmentSerializer, UserGradeSerializer
+from finance.serializers import CreditRequestSerializer, InstallmentSerializer, UserGradeSerializer, TransactionSerializer
 from rest_framework.pagination import PageNumberPagination
 from django.core.exceptions import ObjectDoesNotExist
 
@@ -178,9 +178,9 @@ class PaymentView(APIView):
             amount = 50000
 
             # شارژ کیف پول
-            user_wallet.wallet.amount += amount
-            print(user_wallet.wallet.amount)
-            user_wallet.wallet.save()
+            user_wallet.amount += amount
+            print("user wallet after charge:", user_wallet.amount)
+            user_wallet.save()
 
             Transaction.objects.create(
                 user_wallet=user_wallet,
@@ -191,8 +191,9 @@ class PaymentView(APIView):
             )
 
             # کسر از کیف پول
-            user_wallet.wallet.amount -= amount
-            user_wallet.wallet.save()
+            user_wallet.amount -= amount
+            print("user wallet after discharge:", user_wallet.amount)
+            user_wallet.save()
 
             return Response({"message": "پرداخت تستی با موفقیت انجام شد."})
 
@@ -217,9 +218,9 @@ class PaymentView(APIView):
             penalty_amount = penalty.amount if penalty else 0
             total_due = installment.amount_due + penalty_amount
 
-            user_wallet.wallet.amount += total_due
-            print("user wallet after charge:", user_wallet.wallet.amount)
-            user_wallet.wallet.save()
+            user_wallet.amount += total_due
+            print("user wallet after charge:", user_wallet.amount)
+            user_wallet.save()
 
             installment.mark_as_paid()
 
@@ -231,9 +232,9 @@ class PaymentView(APIView):
                 description=f"پرداخت قسط شماره {installment.installment_number} از وام {installment.loan.id}"
             )
 
-            user_wallet.wallet.amount -= total_due
-            print("user wallet after discharge:", user_wallet.wallet.amount)
-            user_wallet.wallet.save()
+            user_wallet.amount -= total_due
+            print("user wallet after discharge:", user_wallet.amount)
+            user_wallet.save()
 
             return Response({"message": "پرداخت قسط با موفقیت انجام شد."})
 
@@ -251,6 +252,20 @@ class UserGradeListView(APIView):
         paginator = PageNumberPagination()
         result = paginator.paginate_queryset(queryset, request)
         serializer = UserGradeSerializer(result, many=True)
+
+        return paginator.get_paginated_response(serializer.data)
+
+
+class TransactionListView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        user = request.user
+        queryset = Transaction.objects.filter(user_wallet__user=user).order_by('-created_at')
+
+        paginator = PageNumberPagination()
+        result = paginator.paginate_queryset(queryset, request)
+        serializer = TransactionSerializer(result, many=True)
 
         return paginator.get_paginated_response(serializer.data)
 
