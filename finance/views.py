@@ -100,7 +100,7 @@ class SelectAmountAndInstallmentView(APIView):
             return Response({"detail": "شما هم اکنون یک درخواست درحال بررسی دارید"}, status=status.HTTP_400_BAD_REQUEST)
 
         else:
-            user_wallet.amount = amount
+            user_wallet.blocked_amount = amount
             user_wallet.save()
             user_grade.is_accepted = True
             user_grade.save()
@@ -244,8 +244,10 @@ class PaymentView(APIView):
             if is_last_installment:
                 gold_wallet = UserWallet.objects.get(user=user, wallet__name='gold')
                 loan = Loan.objects.get(user_wallet=gold_wallet, status="in_progress")
-                gold_wallet.amount = loan.amount
-                gold_wallet.is_blocked = False
+                loan.status = "completed"
+                loan.save()
+                gold_wallet.blocked_amount -= loan.amount
+                gold_wallet.amount += loan.amount
                 gold_wallet.save()
 
             return Response({"message": "پرداخت قسط با موفقیت انجام شد."})
@@ -281,3 +283,47 @@ class TransactionListView(APIView):
 
         return paginator.get_paginated_response(serializer.data)
 
+
+class SellGoldView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        user = request.user
+        amount = float(request.data.get("amount"))
+
+        if not amount:
+            return Response({"error": "مقدار طلای مورد نظر برای فروش الزامی است."}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            if amount <= 0:
+                raise ValueError
+        except ValueError:
+            return Response({"error": "مقدار وارد شده نامعتبر است."}, status=status.HTTP_400_BAD_REQUEST)
+
+        gold_wallet = UserWallet.objects.get(user=user, wallet__name="gold")
+        cash_wallet = UserWallet.objects.get(user=user, wallet__name="cash")
+
+        if amount > gold_wallet.amount:
+            return Response({"error": "مقدار طلای کیف پول شما کافی نیست"}, status=status.HTTP_400_BAD_REQUEST)
+        else:
+            gold_price = 8000000
+            received_cash = amount * gold_price
+
+            gold_wallet.amount -= amount
+            gold_wallet.save()
+
+            cash_wallet.amount += received_cash
+            cash_wallet.save()
+
+            Transaction.objects.create(
+                user_wallet=cash_wallet,
+                amount=received_cash,
+                transaction_type="incremental",
+                description=f"نقد کردن {gold_wallet.amount} طلا"
+            )
+
+        return Response({
+            "message": "طلای شما با موفقیت نقد شد",
+            "sold_grams": amount,
+            "received_cash": received_cash
+        }, status=status.HTTP_200_OK)

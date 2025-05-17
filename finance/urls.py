@@ -5,7 +5,8 @@ from .views import CreditRequestView,\
     UserInstallmentsView,\
     PaymentView,\
     UserGradeListView,\
-    TransactionListView
+    TransactionListView,\
+    SellGoldView
 
 app_name = 'finance'
 urlpatterns = [
@@ -16,4 +17,5 @@ urlpatterns = [
     path('credit-payment/', PaymentView.as_view()),
     path("user-grades-list", UserGradeListView.as_view()),
     path("transactions-list", TransactionListView.as_view()),
+    path("sell-gold/", SellGoldView.as_view()),
     ]
