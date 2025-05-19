@@ -2,7 +2,7 @@ from django.utils import timezone
 from jdatetime import timedelta
 from datetime import date
 from rest_framework import serializers
-from finance.models import UserGrade, Loan, Wallet, UserWallet, BankGrade, Installment, Transaction
+from finance.models import UserGrade, Loan, Wallet, UserWallet, BankGrade, Installment, Transaction, Address
 
 
 class CreditRequestSerializer(serializers.Serializer):
@@ -126,3 +126,12 @@ class TransactionSerializer(serializers.ModelSerializer):
     class Meta:
         model = Transaction
         fields = "__all__"
+
+
+class AddressSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Address
+        fields = [
+            'id', 'province', 'city', 'number', 'vahed', 'postal_code',
+            'latitude', 'longitude'
+        ]

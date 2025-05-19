@@ -1,14 +1,16 @@
 from django.shortcuts import render
 from django.utils import timezone
-from rest_framework import status
+from rest_framework import status, viewsets, permissions
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
+from rest_framework.generics import ListCreateAPIView
 import random
 from datetime import timedelta
 from dateutil.relativedelta import relativedelta
-from finance.models import UserGrade, UserWallet, Loan, BankGrade, Installment, Transaction, Penalty
-from finance.serializers import CreditRequestSerializer, InstallmentSerializer, UserGradeSerializer, TransactionSerializer
+from finance.models import UserGrade, UserWallet, Loan, BankGrade, Installment, Transaction, Address
+from finance.serializers import CreditRequestSerializer, InstallmentSerializer, UserGradeSerializer, \
+    TransactionSerializer, AddressSerializer
 from rest_framework.pagination import PageNumberPagination
 from django.core.exceptions import ObjectDoesNotExist
 
@@ -150,8 +152,8 @@ class UserInstallmentsView(APIView):
 
         if status_filter == 'unpaid':
             # فقط اولین قسط باز از وام رو می‌گیریم
-            installment = installments.filter(status='unpaid').order_by('installment_number').first()
-            serializer = InstallmentSerializer(installment)
+            installment = installments.filter(status='unpaid').order_by('installment_number')
+            serializer = InstallmentSerializer(installment, many=True)
         else:
             if status_filter == 'paid':
                 installments = installments.filter(status='paid')
@@ -289,14 +291,24 @@ class SellGoldView(APIView):
 
     def post(self, request):
         user = request.user
-        amount = float(request.data.get("amount"))
+        gold_price = 8000000
+        amount = request.data.get("amount")
+        cash_amount = request.data.get("cash_amount")
 
-        if not amount:
-            return Response({"error": "مقدار طلای مورد نظر برای فروش الزامی است."}, status=status.HTTP_400_BAD_REQUEST)
+        if not amount and not cash_amount:
+            return Response({"error": "یا مقدار طلا یا مبلغ دریافتی باید وارد شود."},
+                            status=status.HTTP_400_BAD_REQUEST)
 
         try:
-            if amount <= 0:
-                raise ValueError
+            if amount:
+                amount = float(amount)
+                if amount <= 0:
+                    raise ValueError
+            elif cash_amount:
+                cash_amount = float(cash_amount)
+                if cash_amount <= 0:
+                    raise ValueError
+                amount = cash_amount / gold_price
         except ValueError:
             return Response({"error": "مقدار وارد شده نامعتبر است."}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -306,7 +318,6 @@ class SellGoldView(APIView):
         if amount > gold_wallet.amount:
             return Response({"error": "مقدار طلای کیف پول شما کافی نیست"}, status=status.HTTP_400_BAD_REQUEST)
         else:
-            gold_price = 8000000
             received_cash = amount * gold_price
 
             gold_wallet.amount -= amount
@@ -324,6 +335,102 @@ class SellGoldView(APIView):
 
         return Response({
             "message": "طلای شما با موفقیت نقد شد",
-            "sold_grams": amount,
+            "sold_grams": round(amount, 2),
             "received_cash": received_cash
         }, status=status.HTTP_200_OK)
+
+
+class BuyGoldView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        user = request.user
+        gold_price = 8000000
+
+        amount = request.data.get("amount")
+        cash_amount = request.data.get("cash_amount")
+
+        if not amount and not cash_amount:
+            return Response({"error": "یا مقدار طلا یا مبلغ پرداختی باید وارد شود."},
+                            status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            if amount:
+                amount = float(amount)
+                if amount <= 0:
+                    raise ValueError
+                cash_amount = amount * gold_price
+            elif cash_amount:
+                cash_amount = float(cash_amount)
+                if cash_amount <= 0:
+                    raise ValueError
+                amount = round(cash_amount / gold_price, 2)
+        except ValueError:
+            return Response({"error": "مقدار وارد شده نامعتبر است."},
+                            status=status.HTTP_400_BAD_REQUEST)
+
+        gold_wallet = UserWallet.objects.get(user=user, wallet__name="gold")
+        cash_wallet = UserWallet.objects.get(user=user, wallet__name="cash")
+
+        if cash_wallet.amount < cash_amount:
+            return Response({"error": "موجودی کیف پول نقدی شما کافی نیست."},
+                            status=status.HTTP_400_BAD_REQUEST)
+        else:
+            cash_wallet.amount -= cash_amount
+            cash_wallet.save()
+
+            gold_wallet.amount += amount
+            gold_wallet.save()
+
+            Transaction.objects.create(
+                user_wallet=gold_wallet,
+                amount=amount,
+                transaction_type="decremental",
+                description=f"خرید {amount:.2f} گرم طلا"
+            )
+
+            return Response({
+                "message": "خرید طلا با موفقیت انجام شد",
+                "purchased_grams": round(amount, 2),
+                "paid_cash": round(cash_amount)
+            }, status=status.HTTP_200_OK)
+
+
+class ChargeWalletView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        user = request.user
+        amount = request.data.get("amount")
+
+        try:
+            user_wallet = UserWallet.objects.get(user=user, wallet__name="cash")
+        except UserWallet.DoesNotExist:
+            return Response({"error": "کیف پول یافت نشد"}, status=status.HTTP_404_NOT_FOUND)
+
+        amount = float(amount)
+
+        # شارژ کیف پول
+        user_wallet.amount += amount
+        user_wallet.save()
+
+        Transaction.objects.create(
+            user_wallet=user_wallet,
+            amount=amount,
+            type="charge",
+            transaction_type="incremental",
+            description="تراکنش برای شارژ کیف پول"
+        )
+
+        return Response({"message": "شارژ کیف پول با موفقیت انجام شد."})
+
+
+class AddressViewSet(viewsets.ModelViewSet):
+    serializer_class = AddressSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return Address.objects.filter(user=self.request.user)
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)

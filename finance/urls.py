@@ -1,12 +1,16 @@
 from django.urls import path
-from .views import CreditRequestView,\
-    CreditResultView,\
-    SelectAmountAndInstallmentView,\
-    UserInstallmentsView,\
-    PaymentView,\
-    UserGradeListView,\
-    TransactionListView,\
-    SellGoldView
+from rest_framework.routers import DefaultRouter
+from .views import CreditRequestView, \
+    CreditResultView, \
+    SelectAmountAndInstallmentView, \
+    UserInstallmentsView, \
+    PaymentView, \
+    UserGradeListView, \
+    TransactionListView, \
+    SellGoldView, \
+    BuyGoldView, \
+    ChargeWalletView,\
+    AddressViewSet
 
 app_name = 'finance'
 urlpatterns = [
@@ -18,4 +22,10 @@ urlpatterns = [
     path("user-grades-list", UserGradeListView.as_view()),
     path("transactions-list", TransactionListView.as_view()),
     path("sell-gold/", SellGoldView.as_view()),
+    path("buy-gold/", BuyGoldView.as_view()),
+    path("charge-wallet/", ChargeWalletView.as_view()),
     ]
+
+router = DefaultRouter()
+router.register(r'address', AddressViewSet, basename='addresses')
+urlpatterns += router.urls

@@ -66,6 +66,7 @@ class Transaction(models.Model):
     type = models.CharField(max_length=24, null=True, blank=True, choices=[
         ('credit', 'credit'),
         ('installment', 'installment'),
+        ("charge", "charge"),
     ])
     transaction_type = models.CharField(max_length=24, choices=[
         ('incremental', 'incremental'),
@@ -174,3 +175,18 @@ class Penalty(models.Model):
     amount = models.FloatField()
     date = models.DateTimeField(auto_now_add=True)
     reason = models.TextField()
+
+
+class Address(models.Model):
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="addresses")
+    province = models.CharField(max_length=39)
+    city = models.CharField(max_length=39)
+    number = models.IntegerField()
+    vahed = models.CharField(max_length=20)
+    postal_code = models.IntegerField(unique=True)
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.city}, {self.province} - {self.postal_code}"
