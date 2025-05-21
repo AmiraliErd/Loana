@@ -236,8 +236,23 @@ SIMPLE_JWT = {
 
 CRON_CLASSES = [
     "finance.cron.CancelExpiredLoansJob",
+    "finance.cron.CancelOverdueLoans",
 ]
 
 CORS_ALLOW_ALL_ORIGINS = True
 
 
+
+
+LOGGING = {
+    'version': 1,
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+        },
+    },
+    'root': {
+        'handlers': ['console'],
+        'level': 'INFO',
+    },
+}

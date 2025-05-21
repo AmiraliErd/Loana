@@ -8,12 +8,12 @@ from rest_framework.generics import ListCreateAPIView
 import random
 from datetime import timedelta
 from dateutil.relativedelta import relativedelta
-from finance.models import UserGrade, UserWallet, Loan, BankGrade, Installment, Transaction, Address
+from finance.models import UserGrade, UserWallet, Loan, BankGrade, Installment, Transaction, Address, Penalty
 from finance.serializers import CreditRequestSerializer, InstallmentSerializer, UserGradeSerializer, \
     TransactionSerializer, AddressSerializer
 from rest_framework.pagination import PageNumberPagination
-from django.core.exceptions import ObjectDoesNotExist
-
+from django.db import transaction
+from django.db import models
 
 class CreditRequestView(APIView):
     permission_classes = [IsAuthenticated]
@@ -286,6 +286,52 @@ class TransactionListView(APIView):
         return paginator.get_paginated_response(serializer.data)
 
 
+class GramToCashView(APIView):
+    def post(self, request):
+        gold_price = 8000000  # قیمت هر گرم طلا به تومان
+        amount = request.data.get("amount")  # مقدار طلا به گرم
+        cash_amount = request.data.get("cash_amount")  # مقدار پول به تومان
+
+        if amount and cash_amount:
+            return Response(
+                {"error": "فقط یکی از مقادیر گرم طلا یا مبلغ را وارد کنید."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if not amount and not cash_amount:
+            return Response(
+                {"error": "یا مقدار طلا یا مبلغ را وارد کنید."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        try:
+            if amount:
+                amount = float(amount)
+                if amount <= 0:
+                    raise ValueError
+                cash_equivalent = amount * gold_price
+                return Response({
+                    "gram": round(amount, 2),
+                    "toman": round(cash_equivalent)
+                })
+
+            if cash_amount:
+                cash_amount = float(cash_amount)
+                if cash_amount <= 0:
+                    raise ValueError
+                gold_equivalent = cash_amount / gold_price
+                return Response({
+                    "toman": round(cash_amount),
+                    "gram": round(gold_equivalent, 2)
+                })
+
+        except ValueError:
+            return Response(
+                {"error": "مقدار وارد شده نامعتبر است."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+
 class SellGoldView(APIView):
     permission_classes = [IsAuthenticated]
 
@@ -294,6 +340,10 @@ class SellGoldView(APIView):
         gold_price = 8000000
         amount = request.data.get("amount")
         cash_amount = request.data.get("cash_amount")
+
+        if amount and cash_amount:
+            return Response({"error": "فقط یکی از مقادیر گرم طلا یا مبلغ را وارد کنید"},
+                            status=status.HTTP_400_BAD_REQUEST)
 
         if not amount and not cash_amount:
             return Response({"error": "یا مقدار طلا یا مبلغ دریافتی باید وارد شود."},
@@ -349,6 +399,10 @@ class BuyGoldView(APIView):
 
         amount = request.data.get("amount")
         cash_amount = request.data.get("cash_amount")
+
+        if amount and cash_amount:
+            return Response({"error": "فقط یکی از مقادیر گرم طلا یا مبلغ را وارد کنید"},
+                            status=status.HTTP_400_BAD_REQUEST)
 
         if not amount and not cash_amount:
             return Response({"error": "یا مقدار طلا یا مبلغ پرداختی باید وارد شود."},
@@ -434,3 +488,90 @@ class AddressViewSet(viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
+
+
+class WalletBalanceView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        wallets = UserWallet.objects.filter(user=request.user)
+        data = {}
+
+        for w in wallets:
+            if w.wallet.name == 'cash':
+                data['cash'] = {
+                    'amount': w.amount
+                }
+            else:
+                data[w.wallet.name] = {
+                    'amount': w.amount,
+                    'blocked_amount': w.blocked_amount
+                }
+
+        return Response(data)
+
+
+class CancelOverdueLoansView(APIView):
+    @transaction.atomic
+    def post(self, request):
+        now = timezone.now()
+        overdue_date = now - timedelta(days=7)
+
+        overdue_installments = Installment.objects.filter(
+            status="unpaid",
+            due_date__lte=overdue_date,
+            loan__status="in_progress"
+        )
+
+        if not overdue_installments.exists():
+            return Response({"detail": "No overdue installments found."}, status=status.HTTP_200_OK)
+
+        processed_loans = set()
+
+        for inst in overdue_installments:
+            loan = inst.loan
+
+            if loan.id in processed_loans:
+                continue
+
+            paid_installments = loan.installments.filter(status="paid")
+            refund_amount = 0
+
+            for p in paid_installments:
+                refund_amount += p.amount_due
+                if hasattr(p, "penalty"):
+                    refund_amount += p.penalty.amount
+
+            user = loan.user_wallet.user
+            cash_wallet = UserWallet.objects.get(user=user, wallet__name="cash")
+            cash_wallet.amount += refund_amount
+            cash_wallet.save()
+
+            loan.status = "cancelled"
+            loan.cancelled_at = now
+            loan.save()
+
+            if loan.user_grade:
+                loan.user_grade.status = "cancelled"
+                loan.user_grade.save()
+
+            total_due = loan.installments.aggregate(total=models.Sum('amount_due'))['total'] or 0
+            penalty_amount = total_due * 0.10
+            penalty, created = Penalty.objects.get_or_create(
+                installment=inst,
+                defaults={
+                    "amount": penalty_amount,
+                    "reason": "10% penalty for cancelled loan"
+                }
+            )
+
+            if not created:
+                penalty.amount += penalty_amount
+                penalty.reason = "Updated with 10% penalty for cancelled loan"
+                penalty.save()
+
+            loan.installments.filter(status='unpaid').exclude(id=inst.id).delete()
+
+            processed_loans.add(loan.id)
+
+        return Response({"detail": "Overdue loans processed successfully."}, status=status.HTTP_200_OK)
