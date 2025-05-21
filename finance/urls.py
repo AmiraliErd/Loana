@@ -10,7 +10,10 @@ from .views import CreditRequestView, \
     SellGoldView, \
     BuyGoldView, \
     ChargeWalletView,\
-    AddressViewSet
+    AddressViewSet,\
+    WalletBalanceView,\
+    CancelOverdueLoansView,\
+    GramToCashView
 
 app_name = 'finance'
 urlpatterns = [
@@ -21,9 +24,12 @@ urlpatterns = [
     path('credit-payment/', PaymentView.as_view()),
     path("user-grades-list", UserGradeListView.as_view()),
     path("transactions-list", TransactionListView.as_view()),
+    path("exchange/", GramToCashView.as_view()),
     path("sell-gold/", SellGoldView.as_view()),
     path("buy-gold/", BuyGoldView.as_view()),
     path("charge-wallet/", ChargeWalletView.as_view()),
+    path('wallet/balance/', WalletBalanceView.as_view()),
+    path("cancel-overdue-loans/", CancelOverdueLoansView.as_view()),
     ]
 
 router = DefaultRouter()
