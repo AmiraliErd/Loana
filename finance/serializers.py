@@ -2,7 +2,7 @@ from django.utils import timezone
 from jdatetime import timedelta
 from datetime import date
 from rest_framework import serializers
-from finance.models import UserGrade, Loan, Wallet, UserWallet, BankGrade, Installment, Transaction, Address
+from finance.models import UserGrade, Loan, Wallet, UserWallet, BankGrade, Installment, Transaction, Address, Ticket
 
 
 class CreditRequestSerializer(serializers.Serializer):
@@ -135,3 +135,60 @@ class AddressSerializer(serializers.ModelSerializer):
             'id', 'province', 'city', 'number', 'vahed', 'postal_code',
             'latitude', 'longitude'
         ]
+
+
+class TicketSerializer(serializers.ModelSerializer):
+    replies = serializers.SerializerMethodField(read_only=True)
+
+    class Meta:
+        model = Ticket
+        fields = ['id', 'user', 'title', 'message', 'parent', 'sender', 'created_at', 'replies']
+        read_only_fields = ['sender', 'replies', 'user']
+        extra_kwargs = {
+            'title': {'required': False},
+            'parent': {'required': False},
+        }
+
+    def get_replies(self, obj):
+        if obj.parent is None:
+            return TicketSerializer(obj.children.all(), many=True).data
+        return None
+
+    def validate(self, data):
+        user = self.context['request'].user
+        parent = data.get('parent')
+        title = data.get('title')
+        message = data.get('message')
+
+        if parent:
+            if user.role.name not in ['admin', 'support']:
+                raise serializers.ValidationError("فقط ادمین یا پشتیبانی می‌تونن پاسخ بدن.")
+
+            if not message:
+                raise serializers.ValidationError({"message": "ارسال پیام الزامی است."})
+
+            if title:
+                raise serializers.ValidationError({"title": "ارسال عنوان برای پاسخ مجاز نیست."})
+
+        else:
+            if not title:
+                raise serializers.ValidationError({"title": "موضوع الزامی است."})
+            if not message:
+                raise serializers.ValidationError({"message": "ارسال پیام الزامی است."})
+            if 'parent' in self.initial_data:
+                raise serializers.ValidationError({"parent": "ارسال parent برای تیکت جدید مجاز نیست."})
+
+        return data
+
+    def create(self, validated_data):
+        user = self.context['request'].user
+        parent = validated_data.get('parent')
+
+        if parent:
+            validated_data['title'] = parent.title
+            validated_data['user'] = parent.user
+        else:
+            validated_data['user'] = user
+
+        validated_data['sender'] = user
+        return super().create(validated_data)
