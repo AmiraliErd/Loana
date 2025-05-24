@@ -14,8 +14,8 @@ from .views import CreditRequestView, \
     WalletBalanceView,\
     CancelOverdueLoansView,\
     GramToCashView,\
-    CreateTicketView,\
-    ReplyTicketView
+    CreateOrReplyTicketView,\
+    TicketListView
 
 app_name = 'finance'
 urlpatterns = [
@@ -32,8 +32,8 @@ urlpatterns = [
     path("charge-wallet/", ChargeWalletView.as_view()),
     path('wallet/balance/', WalletBalanceView.as_view()),
     path("cancel-overdue-loans/", CancelOverdueLoansView.as_view()),
-    path("send-ticket/", CreateTicketView.as_view()),
-    path("reply-ticket/", ReplyTicketView.as_view()),
+    path("ticket/send/", CreateOrReplyTicketView.as_view()),
+    path("ticket/list/", TicketListView.as_view()),
     ]
 
 router = DefaultRouter()

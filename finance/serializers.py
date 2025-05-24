@@ -137,42 +137,58 @@ class AddressSerializer(serializers.ModelSerializer):
         ]
 
 
-class SendTicketSerializer(serializers.ModelSerializer):
+class TicketSerializer(serializers.ModelSerializer):
+    replies = serializers.SerializerMethodField(read_only=True)
+
     class Meta:
         model = Ticket
-        fields = ['title', 'message']
+        fields = ['id', 'user', 'title', 'message', 'parent', 'sender', 'created_at', 'replies']
+        read_only_fields = ['sender', 'replies', 'user']
+        extra_kwargs = {
+            'title': {'required': False},
+            'parent': {'required': False},
+        }
+
+    def get_replies(self, obj):
+        if obj.parent is None:
+            return TicketSerializer(obj.children.all(), many=True).data
+        return None
+
+    def validate(self, data):
+        user = self.context['request'].user
+        parent = data.get('parent')
+        title = data.get('title')
+        message = data.get('message')
+
+        if parent:
+            if user.role.name not in ['admin', 'support']:
+                raise serializers.ValidationError("فقط ادمین یا پشتیبانی می‌تونن پاسخ بدن.")
+
+            if not message:
+                raise serializers.ValidationError({"message": "ارسال پیام الزامی است."})
+
+            if title:
+                raise serializers.ValidationError({"title": "ارسال عنوان برای پاسخ مجاز نیست."})
+
+        else:
+            if not title:
+                raise serializers.ValidationError({"title": "موضوع الزامی است."})
+            if not message:
+                raise serializers.ValidationError({"message": "ارسال پیام الزامی است."})
+            if 'parent' in self.initial_data:
+                raise serializers.ValidationError({"parent": "ارسال parent برای تیکت جدید مجاز نیست."})
+
+        return data
 
     def create(self, validated_data):
         user = self.context['request'].user
-        return Ticket.objects.create(
-            user=user,
-            sender=user,
-            title=validated_data['title'],
-            message=validated_data['message'],
-        )
+        parent = validated_data.get('parent')
 
+        if parent:
+            validated_data['title'] = parent.title
+            validated_data['user'] = parent.user
+        else:
+            validated_data['user'] = user
 
-class ReplyTicketSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = Ticket
-        fields = ['message', 'parent']
-
-    def validate(self, attrs):
-        user = self.context['request'].user
-        if user.role.name not in ['admin', 'support']:
-            raise serializers.ValidationError("شما اجازه پاسخ‌دهی به تیکت را ندارید.")
-
-        parent = attrs.get('parent')
-        if not parent or parent.parent is not None:
-            raise serializers.ValidationError("پاسخ فقط به تیکت‌های اصلی ممکن است.")
-        return attrs
-
-    def create(self, validated_data):
-        user = self.context['request'].user
-        return Ticket.objects.create(
-            user=validated_data['parent'].user,  # صاحب اصلی تیکت
-            sender=user,  # پشتیبانی
-            title=validated_data['parent'].title,
-            message=validated_data['message'],
-            parent=validated_data['parent'],
-        )
+        validated_data['sender'] = user
+        return super().create(validated_data)
