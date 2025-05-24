@@ -2,7 +2,7 @@ from django.utils import timezone
 from jdatetime import timedelta
 from datetime import date
 from rest_framework import serializers
-from finance.models import UserGrade, Loan, Wallet, UserWallet, BankGrade, Installment, Transaction, Address
+from finance.models import UserGrade, Loan, Wallet, UserWallet, BankGrade, Installment, Transaction, Address, Ticket
 
 
 class CreditRequestSerializer(serializers.Serializer):
@@ -135,3 +135,44 @@ class AddressSerializer(serializers.ModelSerializer):
             'id', 'province', 'city', 'number', 'vahed', 'postal_code',
             'latitude', 'longitude'
         ]
+
+
+class SendTicketSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Ticket
+        fields = ['title', 'message']
+
+    def create(self, validated_data):
+        user = self.context['request'].user
+        return Ticket.objects.create(
+            user=user,
+            sender=user,
+            title=validated_data['title'],
+            message=validated_data['message'],
+        )
+
+
+class ReplyTicketSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Ticket
+        fields = ['message', 'parent']
+
+    def validate(self, attrs):
+        user = self.context['request'].user
+        if user.role.name not in ['admin', 'support']:
+            raise serializers.ValidationError("شما اجازه پاسخ‌دهی به تیکت را ندارید.")
+
+        parent = attrs.get('parent')
+        if not parent or parent.parent is not None:
+            raise serializers.ValidationError("پاسخ فقط به تیکت‌های اصلی ممکن است.")
+        return attrs
+
+    def create(self, validated_data):
+        user = self.context['request'].user
+        return Ticket.objects.create(
+            user=validated_data['parent'].user,  # صاحب اصلی تیکت
+            sender=user,  # پشتیبانی
+            title=validated_data['parent'].title,
+            message=validated_data['message'],
+            parent=validated_data['parent'],
+        )
