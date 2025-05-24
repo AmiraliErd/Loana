@@ -8,12 +8,13 @@ from rest_framework.generics import ListCreateAPIView
 import random
 from datetime import timedelta
 from dateutil.relativedelta import relativedelta
-from finance.models import UserGrade, UserWallet, Loan, BankGrade, Installment, Transaction, Address, Penalty
+from finance.models import UserGrade, UserWallet, Loan, BankGrade, Installment, Transaction, Address, Penalty, Ticket
 from finance.serializers import CreditRequestSerializer, InstallmentSerializer, UserGradeSerializer, \
-    TransactionSerializer, AddressSerializer
+    TransactionSerializer, AddressSerializer, TicketSerializer
 from rest_framework.pagination import PageNumberPagination
 from django.db import transaction
 from django.db import models
+
 
 class CreditRequestView(APIView):
     permission_classes = [IsAuthenticated]
@@ -500,12 +501,12 @@ class WalletBalanceView(APIView):
         for w in wallets:
             if w.wallet.name == 'cash':
                 data['cash'] = {
-                    'amount': w.amount
+                    'amount': round(w.amount, 2)
                 }
             else:
                 data[w.wallet.name] = {
-                    'amount': w.amount,
-                    'blocked_amount': w.blocked_amount
+                    'amount': round(w.amount, 2),
+                    'blocked_amount': round(w.blocked_amount, 2)
                 }
 
         return Response(data)
@@ -575,3 +576,30 @@ class CancelOverdueLoansView(APIView):
             processed_loans.add(loan.id)
 
         return Response({"detail": "Overdue loans processed successfully."}, status=status.HTTP_200_OK)
+
+
+class CreateOrReplyTicketView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        serializer = TicketSerializer(data=request.data, context={'request': request})
+        if serializer.is_valid():
+            serializer.save()
+            return Response({'message': 'تیکت با موفقیت ثبت شد'}, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class TicketListView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        user = request.user
+        if user.role.name in ['admin', 'support']:
+            tickets = Ticket.objects.filter(parent__isnull=True)
+        else:
+            tickets = Ticket.objects.filter(user=user, parent__isnull=True)
+        serializer = TicketSerializer(tickets, many=True)
+        return Response(serializer.data)
+
+
+
