@@ -12,6 +12,7 @@ from django.utils import timezone
 from users.models import OTP, User
 import requests
 from rest_framework.response import Response
+from rest_framework_simplejwt.tokens import RefreshToken
 from users.serializers import UserRegisterSerializer, UserProfileSerializer, \
     LoginSerializer, EmailOtpSerializer, SetEmailPasswordSerializer, ChangePasswordSerializer
 
@@ -65,23 +66,25 @@ class SendOTPView(APIView):
             'to': phone_number,
             'text': f'کدِ {"ورود" if otp_for == "login" else "ثبت‌نام"} شما به لونا \n {code}'
         }
-        response = requests.post(
-            'https://console.melipayamak.com/api/send/simple/2d475adf0f3f4fa3bf59f1a99eed0712',
-            json=data
-        )
-
-        if response.json().get("status") == "ارسال موفق بود":
-            return Response({
-                "message": "با موفقیت ارسال شد",
-                "otp_code": code,  # برای تست
-                "otp_for": otp_for
-            }, status=status.HTTP_200_OK)
-        else:
-            return Response({
-                "message": "ارسال کد با خطایی مواجه شد.",
-                "otp_code": code,
-                "otp_for": otp_for
-            }, status=status.HTTP_400_BAD_REQUEST)
+        # response = requests.post(
+        #     'https://console.melipayamak.com/api/send/simple/2d475adf0f3f4fa3bf59f1a99eed0712',
+        #     json=data
+        # )
+        #
+        # if response.json().get("status") == "ارسال موفق بود":
+        #     return Response({
+        #         "message": "با موفقیت ارسال شد",
+        #         "otp_code": code,  # برای تست
+        #         "otp_for": otp_for,
+        #         "code_expires_at": timezone.now() + datetime.timedelta(minutes=2)
+        #     }, status=status.HTTP_200_OK)
+        # else:
+        return Response({
+            "message": "ارسال کد با خطایی مواجه شد.",
+            "otp_code": code,
+            "otp_for": otp_for,
+            "code_expires_at": timezone.now() + datetime.timedelta(minutes=2)
+        }, status=status.HTTP_200_OK)
 
 
 class UserRegisterView(APIView):
@@ -93,13 +96,42 @@ class UserRegisterView(APIView):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
-class LoginView(APIView):
+class LoginCheckOtp(APIView):
     def post(self, request):
         serializer = LoginSerializer(data=request.data)
         if serializer.is_valid():
-            tokens = serializer.validated_data["tokens"]
-            return Response(tokens, status=status.HTTP_200_OK)
+            data = serializer.validated_data
+            if data.get("is_2fa"):
+                return Response(data, status=status.HTTP_206_PARTIAL_CONTENT)
+            return Response(data["tokens"], status=status.HTTP_200_OK)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+
+class PasswordLoginView(APIView):
+    def post(self, request):
+        phone_number = request.data.get("phone_number")
+        password = request.data.get("password")
+
+        if not phone_number or not password:
+            return Response({"detail": "شماره تلفن و رمز عبور الزامی است."}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            user = User.objects.get(phone_number=phone_number)
+        except User.DoesNotExist:
+            return Response({"detail": "کاربری با این شماره وجود ندارد."}, status=status.HTTP_404_NOT_FOUND)
+
+        if not user.is_2fa:
+            return Response({"detail": "این کاربر احراز هویت دو مرحله‌ای ندارد."}, status=status.HTTP_400_BAD_REQUEST)
+
+        if not user.check_password(password):
+            return Response({"detail": "رمز عبور اشتباه است."}, status=status.HTTP_401_UNAUTHORIZED)
+
+        refresh = RefreshToken.for_user(user)
+        return Response({
+            "access": str(refresh.access_token),
+            "refresh": str(refresh),
+        }, status=status.HTTP_200_OK)
 
 
 class SendEmailOtpView(APIView):
@@ -124,7 +156,9 @@ class SendEmailOtpView(APIView):
             # ارسال ایمیل واقعی در صورت نیاز
             # send_email_otp(email, otp_code)
 
-            return Response({"detail": "کد تأیید ارسال شد.", "otp_code": otp_code}, status=status.HTTP_200_OK)
+            return Response({"detail": "کد تأیید ارسال شد.",
+                             "otp_code": otp_code,
+                             "code_expires_at": otp_expire}, status=status.HTTP_200_OK)
 
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 

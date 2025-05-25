@@ -1,6 +1,7 @@
 from rest_framework import serializers
 from django.utils import timezone
 from users.models import User, OTP, Profile
+from finance.models import Loan, UserGrade
 from rest_framework_simplejwt.tokens import RefreshToken
 import os
 
@@ -53,12 +54,10 @@ class UserRegisterSerializer(serializers.Serializer):
 class LoginSerializer(serializers.Serializer):
     phone_number = serializers.CharField()
     otp_code = serializers.CharField()
-    password = serializers.CharField(required=False, allow_blank=True)
 
     def validate(self, attrs):
         phone_number = attrs.get("phone_number")
         otp_code = attrs.get("otp_code")
-        password = attrs.get("password", None)
 
         try:
             otp = OTP.objects.get(phone_number=phone_number, otp_code=otp_code, otp_for="login")
@@ -68,7 +67,6 @@ class LoginSerializer(serializers.Serializer):
         if otp.otp_expire < timezone.now():
             raise serializers.ValidationError("کد منقضی شده است")
 
-        # بررسی وجود کاربر
         try:
             user = User.objects.get(phone_number=phone_number)
         except User.DoesNotExist:
@@ -76,18 +74,20 @@ class LoginSerializer(serializers.Serializer):
 
         # بررسی ورود دو مرحله‌ای
         if user.is_2fa:
-            if not password:
-                raise serializers.ValidationError({"two_factor": "برای ورود باید رمز عبور نیز ارسال شود"})
-            if not user.check_password(password):
-                raise serializers.ValidationError("رمز عبور اشتباه است")
-
-        refresh = RefreshToken.for_user(user)
-        return {
-            "tokens": {
-                "access": str(refresh.access_token),
-                "refresh": str(refresh),
+            return {
+                "is_2fa": True,
+                "message": "رمز عبور را وارد کنید",
             }
-        }
+
+        else:
+            refresh = RefreshToken.for_user(user)
+            return {
+                "is_2fa": False,
+                "tokens": {
+                    "access": str(refresh.access_token),
+                    "refresh": str(refresh),
+                }
+            }
 
 
 class EmailOtpSerializer(serializers.Serializer):
@@ -161,6 +161,9 @@ class ChangePasswordSerializer(serializers.Serializer):
 
 class UserProfileSerializer(serializers.ModelSerializer):
     profile_img = serializers.SerializerMethodField()
+    pending_loan = serializers.SerializerMethodField()
+    grade = serializers.SerializerMethodField()
+    grade_achieved_date = serializers.SerializerMethodField()
 
     class Meta:
         model = User
@@ -176,7 +179,10 @@ class UserProfileSerializer(serializers.ModelSerializer):
             "role",
             "is_2fa",
             "bank_name",
-            "profile_img"
+            "profile_img",
+            "pending_loan",
+            "grade",
+            "grade_achieved_date"
         ]
 
     def get_profile_img(self, obj):
@@ -190,3 +196,24 @@ class UserProfileSerializer(serializers.ModelSerializer):
 
         default_path = "media/images/default.png"
         return request.build_absolute_uri(f"/{default_path}")
+
+    def get_pending_loan(self, obj):
+        if Loan.objects.filter(user_grade__user=obj, status='in_progress').exists():
+            in_progress_loan = Loan.objects.filter(user_grade__user=obj, status='in_progress').last()
+            return in_progress_loan.created_at
+        else:
+            return None
+
+    def get_grade(self, obj):
+        if UserGrade.objects.filter(user=obj, status='completed').exists():
+            user_grade = UserGrade.objects.filter(user=obj, status='completed').last()
+            return user_grade.grade.grade
+        else:
+            return None
+
+    def get_grade_achieved_date(self, obj):
+        if UserGrade.objects.filter(user=obj, status='completed').exists():
+            user_grade = UserGrade.objects.filter(user=obj, status='completed').last()
+            return user_grade.achieved_at
+        else:
+            return None

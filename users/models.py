@@ -2,11 +2,18 @@ from django.db import models
 import uuid
 from django.utils import timezone
 from django.contrib.auth.base_user import AbstractBaseUser
+from django.contrib.auth.models import PermissionsMixin
+
 
 from users.managers import UserManager
+class Role(models.Model):
+    name = models.CharField(max_length=32, null=False, blank=False, unique=True, choices=[('admin', 'admin'), ('user', 'user'), ('support', 'support')])
+
+    def __str__(self):
+        return self.name
 
 
-class User(AbstractBaseUser):
+class User(AbstractBaseUser, PermissionsMixin):
     uuid = models.UUIDField(editable=False, unique=True, null=False, blank=False, default=uuid.uuid4())
     phone_number = models.CharField(max_length=11, null=False, blank=False, db_index=True, unique=True, )
     password = models.CharField(null=True, blank=True, max_length=255)
@@ -19,6 +26,8 @@ class User(AbstractBaseUser):
     role = models.ForeignKey("Role", on_delete=models.CASCADE, null=False, blank=False)
     is_2fa = models.BooleanField(default=False)
     bank_name = models.CharField(null=True, blank=True, max_length=64)
+    is_staff = models.BooleanField(default=False)
+    is_superuser = models.BooleanField(default=False)
 
     USERNAME_FIELD = 'phone_number'
 
@@ -26,8 +35,6 @@ class User(AbstractBaseUser):
 
     objects = UserManager()
 
-class Role(models.Model):
-    name = models.CharField(max_length=32, null=False, blank=False, unique=True, choices=[('admin', 'admin'), ('user', 'user'), ('support', 'support')])
 
 class OTP(models.Model):
     phone_number=models.CharField(max_length=11)

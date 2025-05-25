@@ -81,5 +81,7 @@ class UserManager(BaseUserManager):
             user.set_unusable_password()
 
         user.is_active = True
+        user.is_staff = True
+        user.is_superuser = True
         user.save(using=self._db)
         return user
