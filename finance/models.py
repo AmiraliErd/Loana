@@ -196,9 +196,9 @@ class Address(models.Model):
 class Ticket(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="tickets")
     title = models.CharField(max_length=100)
-    message = models.TextField()
-    parent = models.ForeignKey('self', on_delete=models.CASCADE, null=True, blank=True, related_name='children')
-    sender = models.ForeignKey(User, on_delete=models.CASCADE, related_name="sent_messages")
+    # message = models.TextField()
+    # parent = models.ForeignKey('self', on_delete=models.CASCADE, null=True, blank=True, related_name='children')
+    # sender = models.ForeignKey(User, on_delete=models.CASCADE, related_name="sent_messages")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -206,3 +206,7 @@ class Ticket(models.Model):
 
     def __str__(self):
         return self.title if not self.parent else f"Reply to {self.parent.title}"
+
+class TicketMessage(models.Model):
+    ticket_id = "Ticket"
+    message = "....."
