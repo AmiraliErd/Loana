@@ -6,7 +6,8 @@ from .views import SendOTPView,\
     UserProfileView,\
     LoginCheckOtp,\
     ChangePasswordView,\
-    PasswordLoginView
+    PasswordLoginView,\
+    LogoutView
 
 app_name = 'users'
 urlpatterns = [
@@ -15,6 +16,7 @@ urlpatterns = [
     path("auth/login-check-otp/", LoginCheckOtp.as_view()),
     path("auth/send-email-otp/", SendEmailOtpView.as_view()),
     path("auth/2fa-login/", PasswordLoginView.as_view()),
+    path("auth/logout/", LogoutView.as_view()),
     path("set-email-password/", SetEmailPasswordView.as_view()),
     path("change-password/", ChangePasswordView.as_view()),
     path("profile/", UserProfileView.as_view()),
