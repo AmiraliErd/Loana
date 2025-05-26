@@ -1,21 +1,11 @@
 from django.urls import path
 from rest_framework.routers import DefaultRouter
-from .views import CreditRequestView, \
-    CreditResultView, \
-    SelectAmountAndInstallmentView, \
-    UserInstallmentsView, \
-    PaymentView, \
-    UserGradeListView, \
-    TransactionListView, \
-    SellGoldView, \
-    BuyGoldView, \
-    ChargeWalletView,\
-    AddressViewSet,\
-    WalletBalanceView,\
-    CancelOverdueLoansView,\
-    GramToCashView,\
-    CreateOrReplyTicketView,\
-    TicketListView
+from .views import CreditRequestView, CreditResultView, UserGradeListView,\
+    SelectAmountAndInstallmentView, UserInstallmentsView, PaymentView,\
+    TransactionListView, SellGoldView, BuyGoldView, ChargeWalletView, \
+    GramToCashView, WalletBalanceView,\
+    AddressViewSet, TicketListView, TicketMessageView,\
+    CancelOverdueLoansView
 
 app_name = 'finance'
 urlpatterns = [
@@ -32,8 +22,8 @@ urlpatterns = [
     path("charge-wallet/", ChargeWalletView.as_view()),
     path('wallet/balance/', WalletBalanceView.as_view()),
     path("cancel-overdue-loans/", CancelOverdueLoansView.as_view()),
-    path("ticket/send/", CreateOrReplyTicketView.as_view()),
-    path("ticket/list/", TicketListView.as_view()),
+    path('ticket/send/', TicketMessageView.as_view()),
+    path('ticket/list/', TicketListView.as_view()),
     ]
 
 router = DefaultRouter()
