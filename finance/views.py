@@ -578,7 +578,25 @@ class CancelOverdueLoansView(APIView):
         return Response({"detail": "Overdue loans processed successfully."}, status=status.HTTP_200_OK)
 
 
-class TicketMessageView(APIView):
+class TicketView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        serializer = TicketMessageSerializer(data=request.data, context={'request': request})
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        user = request.user
+        body = request.data.get("body")
+
+        if 'title' not in data:
+            return Response({"error": "لطفا موضوع تیکت را وارد کنید"}, status=status.HTTP_400_BAD_REQUEST)
+        else:
+            Ticket.objects.create(user=user, title=data['title'], body=body)
+
+        return Response({"detail": "تیکت شما با موفقیت ثبت شد."}, status=201)
+
+
+class MessageView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
@@ -587,15 +605,10 @@ class TicketMessageView(APIView):
         data = serializer.validated_data
         user = request.user
 
-        # حالت ساخت تیکت جدید
-        if 'title' in data:
-            ticket = Ticket.objects.create(user=user, title=data['title'])
-        else:
-            ticket = data['ticket_id']
+        ticket = data['ticket']
 
-        # ساخت پیام
         TicketMessage.objects.create(
-            ticket_id=ticket,
+            ticket=ticket,
             sender=user,
             message=data['message']
         )
@@ -618,6 +631,7 @@ class TicketListView(APIView):
             data.append({
                 "id": ticket.id,
                 "title": ticket.title,
+                "body": ticket.body,
                 "created_at": ticket.created_at,
                 "messages": [
                     {
