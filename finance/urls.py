@@ -4,7 +4,7 @@ from .views import CreditRequestView, CreditResultView, UserGradeListView,\
     SelectAmountAndInstallmentView, UserInstallmentsView, PaymentView,\
     TransactionListView, SellGoldView, BuyGoldView, ChargeWalletView, \
     GramToCashView, WalletBalanceView,\
-    AddressViewSet, TicketListView, TicketMessageView,\
+    AddressViewSet, TicketListView, TicketView, MessageView,\
     CancelOverdueLoansView
 
 app_name = 'finance'
@@ -22,7 +22,8 @@ urlpatterns = [
     path("charge-wallet/", ChargeWalletView.as_view()),
     path('wallet/balance/', WalletBalanceView.as_view()),
     path("cancel-overdue-loans/", CancelOverdueLoansView.as_view()),
-    path('ticket/send/', TicketMessageView.as_view()),
+    path('send/ticket/', TicketView.as_view()),
+    path('send/message/', MessageView.as_view()),
     path('ticket/list/', TicketListView.as_view()),
     ]
 
