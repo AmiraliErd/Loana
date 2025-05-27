@@ -139,23 +139,23 @@ class AddressSerializer(serializers.ModelSerializer):
 
 
 class TicketMessageSerializer(serializers.ModelSerializer):
-    ticket_id = serializers.PrimaryKeyRelatedField(queryset=Ticket.objects.all(), required=False)
+    ticket = serializers.PrimaryKeyRelatedField(queryset=Ticket.objects.all(), required=False)
     title = serializers.CharField(max_length=100, required=False)
 
     class Meta:
         model = TicketMessage
-        fields = ['ticket_id', 'title', 'message']
+        fields = ['ticket', 'title', 'message']
 
     def validate(self, data):
         user = self.context['request'].user
-        ticket = data.get('ticket_id')
+        ticket = data.get('ticket')
         title = data.get('title')
 
         if title and ticket:
-            raise serializers.ValidationError("برای ساخت تیکت جدید نیازی به تعیین ticket_id نیست.")
+            raise serializers.ValidationError("title و ticket همزمان نمیتوانند وارد شوند")
 
         if not title and not ticket:
-            raise serializers.ValidationError("باید یا title برای تیکت جدید یا ticket_id برای ریپلای مشخص شود.")
+            raise serializers.ValidationError("باید یا title برای تیکت جدید یا ticket برای ریپلای مشخص شود.")
 
         if ticket and ticket.user != user and not user.is_staff and user.role_id != 3:
             raise serializers.ValidationError("شما اجازه ارسال پیام در این تیکت را ندارید.")
