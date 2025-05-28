@@ -9,6 +9,7 @@ from datetime import timedelta
 from dateutil.relativedelta import relativedelta
 from finance.models import UserGrade, UserWallet, Loan, BankGrade, Installment, Transaction, Address, Penalty, Ticket, \
     TicketMessage
+from finance.permissions import IsOwner
 from finance.serializers import CreditRequestSerializer, InstallmentSerializer, UserGradeSerializer, \
     TransactionSerializer, AddressSerializer, TicketMessageSerializer
 from rest_framework.pagination import PageNumberPagination
@@ -482,7 +483,7 @@ class ChargeWalletView(APIView):
 
 class AddressViewSet(viewsets.ModelViewSet):
     serializer_class = AddressSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsOwner]
 
     def get_queryset(self):
         return Address.objects.filter(user=self.request.user)
