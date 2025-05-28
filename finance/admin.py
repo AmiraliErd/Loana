@@ -14,3 +14,5 @@ admin.site.register(Installment)
 admin.site.register(Penalty)
 admin.site.register(Address)
 admin.site.register(Ticket)
+admin.site.register(TicketMessage)
+
