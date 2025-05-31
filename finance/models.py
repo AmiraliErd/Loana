@@ -183,7 +183,7 @@ class Address(models.Model):
     city = models.CharField(max_length=39)
     number = models.IntegerField()
     vahed = models.CharField(max_length=20)
-    postal_code = models.IntegerField(unique=True)
+    postal_code = models.CharField(max_length=10)
     description = models.TextField(null=True, blank=True)
     latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
@@ -196,17 +196,19 @@ class Address(models.Model):
 class Ticket(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="tickets")
     title = models.CharField(max_length=100)
-    # message = models.TextField()
-    # parent = models.ForeignKey('self', on_delete=models.CASCADE, null=True, blank=True, related_name='children')
-    # sender = models.ForeignKey(User, on_delete=models.CASCADE, related_name="sent_messages")
+    body = models.TextField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    is_closed = models.BooleanField(default=False)
 
     class Meta:
         ordering = ['created_at']
 
     def __str__(self):
-        return self.title if not self.parent else f"Reply to {self.parent.title}"
+        return f"{self.user} - {self.title}"
+
 
 class TicketMessage(models.Model):
-    ticket_id = "Ticket"
-    message = "....."
+    ticket = models.ForeignKey(Ticket, on_delete=models.CASCADE, related_name="messages")
+    message = models.TextField(null=True, blank=True)
+    sender = models.ForeignKey(User, on_delete=models.CASCADE, related_name="sent_messages")
+    send_at = models.DateTimeField(auto_now_add=True, null=True, blank=True)

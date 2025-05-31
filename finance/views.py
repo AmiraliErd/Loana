@@ -4,13 +4,14 @@ from rest_framework import status, viewsets, permissions
 from rest_framework.views import APIView
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
-from rest_framework.generics import ListCreateAPIView
 import random
 from datetime import timedelta
 from dateutil.relativedelta import relativedelta
-from finance.models import UserGrade, UserWallet, Loan, BankGrade, Installment, Transaction, Address, Penalty, Ticket
+from finance.models import UserGrade, UserWallet, Loan, BankGrade, Installment, Transaction, Address, Penalty, Ticket, \
+    TicketMessage
+from finance.permissions import IsOwner
 from finance.serializers import CreditRequestSerializer, InstallmentSerializer, UserGradeSerializer, \
-    TransactionSerializer, AddressSerializer, TicketSerializer
+    TransactionSerializer, AddressSerializer, TicketMessageSerializer
 from rest_framework.pagination import PageNumberPagination
 from django.db import transaction
 from django.db import models
@@ -482,7 +483,7 @@ class ChargeWalletView(APIView):
 
 class AddressViewSet(viewsets.ModelViewSet):
     serializer_class = AddressSerializer
-    permission_classes = [permissions.IsAuthenticated]
+    permission_classes = [permissions.IsAuthenticated, IsOwner]
 
     def get_queryset(self):
         return Address.objects.filter(user=self.request.user)
@@ -578,15 +579,42 @@ class CancelOverdueLoansView(APIView):
         return Response({"detail": "Overdue loans processed successfully."}, status=status.HTTP_200_OK)
 
 
-class CreateOrReplyTicketView(APIView):
+class TicketView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        serializer = TicketSerializer(data=request.data, context={'request': request})
-        if serializer.is_valid():
-            serializer.save()
-            return Response({'message': 'تیکت با موفقیت ثبت شد'}, status=status.HTTP_201_CREATED)
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        serializer = TicketMessageSerializer(data=request.data, context={'request': request})
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        user = request.user
+        body = request.data.get("body")
+
+        if 'title' not in data:
+            return Response({"error": "لطفا موضوع تیکت را وارد کنید"}, status=status.HTTP_400_BAD_REQUEST)
+        else:
+            Ticket.objects.create(user=user, title=data['title'], body=body)
+
+        return Response({"detail": "تیکت شما با موفقیت ثبت شد."}, status=201)
+
+
+class MessageView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        serializer = TicketMessageSerializer(data=request.data, context={'request': request})
+        serializer.is_valid(raise_exception=True)
+        data = serializer.validated_data
+        user = request.user
+
+        ticket = data['ticket']
+
+        TicketMessage.objects.create(
+            ticket=ticket,
+            sender=user,
+            message=data['message']
+        )
+
+        return Response({"detail": "با موفقیت ثبت شد."}, status=201)
 
 
 class TicketListView(APIView):
@@ -594,12 +622,30 @@ class TicketListView(APIView):
 
     def get(self, request):
         user = request.user
-        if user.role.name in ['admin', 'support']:
-            tickets = Ticket.objects.filter(parent__isnull=True)
+        if user.is_staff or user.role_id == 3:
+            tickets = Ticket.objects.prefetch_related('messages').all()
         else:
-            tickets = Ticket.objects.filter(user=user, parent__isnull=True)
-        serializer = TicketSerializer(tickets, many=True)
-        return Response(serializer.data)
+            tickets = Ticket.objects.prefetch_related('messages').filter(user=user)
+
+        data = []
+        for ticket in tickets:
+            data.append({
+                "id": ticket.id,
+                "title": ticket.title,
+                "body": ticket.body,
+                "created_at": ticket.created_at,
+                "messages": [
+                    {
+                        "id": message.id,
+                        "message": message.message,
+                        "sender": str(message.sender),
+                        "send_at": message.send_at,
+                    }
+                    for message in ticket.messages.all()
+                ]
+            })
+
+        return Response(data)
 
 
 
