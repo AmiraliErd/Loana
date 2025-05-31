@@ -163,6 +163,76 @@ class SendEmailOtpView(APIView):
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
 
 
+class SendForgetPassOtpView(APIView):
+    def post(self, request):
+        serializer = EmailOtpSerializer(data=request.data)
+        if serializer.is_valid():
+            email = serializer.validated_data['email']
+            user = User.objects.get(email=email, is_2fa=True)
+
+            otp_code = str(random.randint(100000, 999999))
+            otp_expire = timezone.now() + timedelta(minutes=5)
+
+            OTP.objects.create(
+                phone_number=user.phone_number,
+                otp_code=otp_code,
+                otp_expire=otp_expire,
+                otp_for="forgot_password"
+            )
+
+            # ارسال ایمیل واقعی در مراحل نهایی
+            # send_email_otp(email, otp_code)
+
+            return Response({"detail": "کد تأیید ارسال شد.",
+                             "otp_code": otp_code,
+                             "otp_for": "forgot_password",
+                             "code_expires_at": otp_expire}, status=status.HTTP_200_OK)
+
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class CheckForgetPassOtpView(APIView):
+    def post(self, request):
+        email = request.data.get('email')
+        otp_code = request.data.get('otp_code')
+        password = request.data.get('password')
+        confirm_password = request.data.get('confirm_password')
+
+        if not email or not otp_code:
+            return Response({"detail": "ایمیل و کد تأیید الزامی هستند."},
+                            status=status.HTTP_400_BAD_REQUEST)
+
+        if not password or not confirm_password:
+            return Response({"detail": "رمز عبور و تکرار آن الزامی هستند."},
+                            status=status.HTTP_400_BAD_REQUEST)
+
+        if password != confirm_password:
+            return Response({"detail": "رمز عبور و تکرار آن مطابقت ندارند."},
+                            status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            user = User.objects.get(email=email, is_2fa=True)
+        except User.DoesNotExist:
+            return Response({"detail": "کاربری با این ایمیل وجود ندارد."}, status=status.HTTP_404_NOT_FOUND)
+
+        try:
+            otp = OTP.objects.get(
+                phone_number=user.phone_number,
+                otp_code=otp_code,
+                otp_for="forgot_password"
+            )
+        except OTP.DoesNotExist:
+            return Response({"detail": "کد تأیید اشتباه است."}, status=status.HTTP_400_BAD_REQUEST)
+
+        if otp.otp_expire < timezone.now():
+            return Response({"detail": "کد تأیید منقضی شده است."}, status=status.HTTP_400_BAD_REQUEST)
+
+        user.set_password(password)
+        user.save()
+
+        return Response({"detail": "رمز عبور با موفقیت تغییر یافت."}, status=status.HTTP_200_OK)
+
+
 class SetEmailPasswordView(APIView):
     permission_classes = [IsAuthenticated]
 
