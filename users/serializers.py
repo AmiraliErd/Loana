@@ -128,7 +128,7 @@ class SetEmailPasswordSerializer(serializers.Serializer):
 class ChangePasswordSerializer(serializers.Serializer):
     email = serializers.EmailField()
     otp_code = serializers.CharField()
-    current_password = serializers.CharField(write_only=True, required=False)
+    current_password = serializers.CharField(write_only=True)
     new_password = serializers.CharField(write_only=True)
     confirm_new_password = serializers.CharField(write_only=True)
 
@@ -138,18 +138,8 @@ class ChangePasswordSerializer(serializers.Serializer):
         if attrs['email'] != user.email:
             raise serializers.ValidationError("ایمیل وارد شده با ایمیل حساب شما مطابقت ندارد.")
 
-        current_password = attrs.get('current_password')
-
-        if current_password:
-            if not user.check_password(current_password):
-                raise serializers.ValidationError("رمز عبور فعلی نادرست است.")
-        else:
-            if user.is_2fa == True:
-                if user.check_password(attrs['new_password']):
-                    raise serializers.ValidationError("رمز عبور جدید باید با رمز قبلی متفاوت باشد.")
-            else:
-                raise serializers.ValidationError("هنوز برای شما ایمیل و پسوردی ست نشده است")
-
+        if not user.check_password(attrs['current_password']):
+            raise serializers.ValidationError("رمز عبور فعلی نادرست است.")
 
         if attrs['new_password'] != attrs['confirm_new_password']:
             raise serializers.ValidationError("رمز عبور جدید و تکرار آن مطابقت ندارند.")
