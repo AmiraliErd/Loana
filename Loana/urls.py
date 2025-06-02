@@ -34,6 +34,7 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('users/', include('users.urls')),
     path('finance/', include('finance.urls')),
+    path('adminpanel/', include('Admin.urls')),
 
 
     # drf_spectacular:

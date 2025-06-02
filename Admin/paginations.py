@@ -1,0 +1,11 @@
+from rest_framework.pagination import LimitOffsetPagination
+
+
+class UserPagination(LimitOffsetPagination):
+    default_limit = 10
+    max_limit = 20
+
+
+class TicketPagination(LimitOffsetPagination):
+    default_limit = 5
+    max_limit = 10

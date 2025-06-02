@@ -622,10 +622,7 @@ class TicketListView(APIView):
 
     def get(self, request):
         user = request.user
-        if user.is_staff or user.role_id == 3:
-            tickets = Ticket.objects.prefetch_related('messages').all()
-        else:
-            tickets = Ticket.objects.prefetch_related('messages').filter(user=user)
+        tickets = Ticket.objects.prefetch_related('messages').filter(user=user)
 
         data = []
         for ticket in tickets:
