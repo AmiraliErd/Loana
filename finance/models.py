@@ -74,6 +74,11 @@ class Transaction(models.Model):
     ])
     description = models.TextField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+    status = models.CharField(max_length=24, default="successful", choices=[
+        ('successful', 'successful'),
+        ('unsuccessful', 'unsuccessful'),
+        ('unknown', 'unknown'),
+    ])
 
 
 class Loan(models.Model):
@@ -87,7 +92,6 @@ class Loan(models.Model):
     ], default="in_progress")
     created_at = models.DateTimeField(auto_now_add=True)
     cancelled_at = models.DateTimeField(null=True, blank=True)
-
 
 
 class Installment(models.Model):

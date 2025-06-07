@@ -1,11 +1,12 @@
 from django.urls import path
 from rest_framework.routers import DefaultRouter
-from .views import UserListViewSet, TicketListView
+from .views import UserListViewSet, TicketListView, TransactionListView
 
 
-app_name = 'finance'
+app_name = 'Admin'
 urlpatterns = [
     path("ticket/list", TicketListView.as_view()),
+    path("transaction/list", TransactionListView.as_view()),
     ]
 
 router = DefaultRouter()
