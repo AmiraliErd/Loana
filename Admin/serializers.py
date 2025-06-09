@@ -35,3 +35,12 @@ class TicketSerializer(serializers.ModelSerializer):
     class Meta:
         model = Ticket
         fields = "__all__"
+        
+
+class InstallmentListSerializer(serializers.Serializer):
+    full_name = serializers.CharField()
+    paid_count = serializers.IntegerField()
+    unpaid_count = serializers.IntegerField()
+    amount_due = serializers.FloatField()
+    due_date = serializers.DateField()
+    penalty = serializers.CharField()

@@ -179,6 +179,10 @@ class Penalty(models.Model):
     amount = models.FloatField()
     date = models.DateTimeField(auto_now_add=True)
     reason = models.TextField()
+    status = models.CharField(max_length=24, choices=[
+        ("paid", "paid"),
+        ("unpaid", "unpaid"),
+    ], default="unpaid")
 
 
 class Address(models.Model):

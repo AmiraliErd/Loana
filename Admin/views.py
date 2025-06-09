@@ -3,11 +3,12 @@ from rest_framework.views import APIView
 from rest_framework import viewsets, status
 from rest_framework.response import Response
 from users.models import User
-from finance.models import Ticket, Transaction
-from .serializers import UserSerializer, TicketSerializer
+from finance.models import Ticket, Transaction, Installment, Penalty
+from .serializers import UserSerializer, TicketSerializer, InstallmentListSerializer
 from finance.serializers import TransactionSerializer
 from .permissions import IsAdmin, IsAdminOrSupport
-from .paginations import UserPagination, TicketPagination, TransactionPagination
+from .paginations import UserPagination, TicketPagination, TransactionPagination, InstallmentPagination
+from django.utils import timezone
 from django.utils.dateparse import parse_date
 
 
@@ -94,4 +95,52 @@ class TransactionListView(APIView):
         paginated_transactions = paginator.paginate_queryset(transactions, request)
         serializer = TransactionSerializer(paginated_transactions, many=True)
 
+        return paginator.get_paginated_response(serializer.data)
+
+
+class InstallmentListView(APIView):
+    def get(self, request):
+        data = []
+
+        users = User.objects.all()
+
+        for user in users:
+            installments = Installment.objects.filter(loan__user_grade__user=user, loan__status="in_progress")
+            paid_count = installments.filter(status="paid").count()
+            unpaid_installments = installments.filter(status="unpaid")
+
+            for inst in unpaid_installments:
+                inst.update_or_create_penalty()
+
+            unpaid_count = unpaid_installments.count()
+
+            # قسط این ماه
+            current_installment = unpaid_installments.order_by("due_date").first()
+
+            if not current_installment:
+                # اگر همه اقساط پرداخت شده بودند یا قسط جاری پیدا نشد
+                last_installment = installments.order_by("-due_date").first()
+                amount_due = last_installment.amount_due if last_installment else 0
+                due_date = last_installment.due_date.date() if last_installment and last_installment.due_date else None
+            else:
+                amount_due = current_installment.amount_due
+                due_date = current_installment.due_date.date()
+
+            # آخرین جریمه unpaid
+            last_penalty = Penalty.objects.filter(installment=current_installment, status="unpaid").order_by("-date").first()
+            penalty_amount = last_penalty.amount if last_penalty else "ندارد"
+
+            data.append({
+                "full_name": f"{user.first_name} {user.last_name}",
+                "paid_count": paid_count,
+                "unpaid_count": unpaid_count,
+                "amount_due": amount_due,
+                "due_date": due_date,
+                "penalty": penalty_amount
+            })
+
+        paginator = InstallmentPagination()
+        paginated_data = paginator.paginate_queryset(data, request)
+
+        serializer = InstallmentListSerializer(paginated_data, many=True)
         return paginator.get_paginated_response(serializer.data)
