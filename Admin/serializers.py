@@ -1,5 +1,6 @@
 from rest_framework import serializers
 from users.models import User
+from finance.models import TicketMessage
 from finance.models import UserWallet, Wallet, Ticket
 
 
@@ -31,7 +32,14 @@ class UserSerializer(serializers.ModelSerializer):
         return userwallet.amount if userwallet else 0
 
 
+class MessageSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = TicketMessage
+        fields = "__all__"
+
+
 class TicketSerializer(serializers.ModelSerializer):
+    messages = MessageSerializer(many=True)
     class Meta:
         model = Ticket
         fields = "__all__"

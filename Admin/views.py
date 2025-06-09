@@ -1,4 +1,4 @@
-from django.shortcuts import render
+from django.shortcuts import render, get_object_or_404
 from rest_framework.views import APIView
 from rest_framework import viewsets, status
 from rest_framework.response import Response
@@ -58,11 +58,21 @@ class TicketListView(APIView):
         return paginator.get_paginated_response(serializer.data)
 
 
+class TicketDetailView(APIView):
+    permission_classes = [IsAdminOrSupport]
+
+    def get(self, request, ticket_id):
+        ticket = get_object_or_404(Ticket.objects.prefetch_related("messages"), id=ticket_id)
+        serializer = TicketSerializer(ticket)
+        return Response(serializer.data)
+
+
 class TransactionListView(APIView):
     permission_classes = [IsAdmin]
 
     def get(self, request):
-        transactions = Transaction.objects.all()
+        transactions = Transaction.objects.select_related("user_wallet__user", "user_wallet__wallet").all()
+
 
         type = request.GET.get('type')
         if type == 'credit':
@@ -99,6 +109,8 @@ class TransactionListView(APIView):
 
 
 class InstallmentListView(APIView):
+    permission_classes = [IsAdmin]
+
     def get(self, request):
         data = []
 

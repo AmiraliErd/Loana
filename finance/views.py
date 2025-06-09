@@ -648,5 +648,3 @@ class TicketListView(APIView):
 
         return Response(data)
 
-
-
