@@ -1,6 +1,6 @@
 from rest_framework import serializers
 from users.models import User, Profile
-from finance.models import TicketMessage
+from finance.models import TicketMessage, Loan
 from finance.models import UserWallet, Wallet, Ticket
 
 
@@ -100,3 +100,19 @@ class CreateUserSerializer(serializers.Serializer):
 
         default_path = "media/images/default.png"
         return default_path
+
+
+class LoanListSerializer(serializers.ModelSerializer):
+    user = serializers.SerializerMethodField()
+    total_amount_due = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Loan
+        fields = ["id", "user", "amount", "total_amount_due", "created_at", "status"]
+
+    def get_user(self, obj):
+        full_name = f"{obj.user_wallet.user.first_name} {obj.user_wallet.user.last_name}"
+        return full_name
+
+    def get_total_amount_due(self, obj):
+        return sum(installment.amount_due for installment in obj.installments.all())

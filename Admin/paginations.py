@@ -19,3 +19,8 @@ class TransactionPagination(LimitOffsetPagination):
 class InstallmentPagination(LimitOffsetPagination):
     default_limit = 10
     max_limit = 20
+
+
+class LoanPagination(LimitOffsetPagination):
+    default_limit = 10
+    max_limit = 20

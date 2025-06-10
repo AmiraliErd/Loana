@@ -5,7 +5,8 @@ from .views import UserListViewSet,\
     TransactionListView,\
     InstallmentListView,\
     TicketDetailView,\
-    CreateUserView
+    CreateUserView,\
+    LoanListView
 
 
 app_name = 'Admin'
@@ -15,6 +16,7 @@ urlpatterns = [
     path("transaction/list", TransactionListView.as_view()),
     path("installment/list", InstallmentListView.as_view()),
     path("users/create-user/", CreateUserView.as_view()),
+    path("loans/list", LoanListView.as_view()),
     ]
 
 router = DefaultRouter()

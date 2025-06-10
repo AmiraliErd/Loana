@@ -1,15 +1,16 @@
 from django.shortcuts import render, get_object_or_404
 from rest_framework.views import APIView
+from rest_framework.generics import ListAPIView
 from rest_framework import viewsets, status
 from rest_framework.response import Response
 from users.models import User
-from finance.models import Ticket, Transaction, Installment, Penalty
-from .serializers import UserSerializer, TicketSerializer, InstallmentListSerializer, CreateUserSerializer
+from finance.models import Ticket, Transaction, Installment, Penalty, Loan
+from .serializers import UserSerializer, TicketSerializer, InstallmentListSerializer, CreateUserSerializer, LoanListSerializer
 from finance.serializers import TransactionSerializer
 from .permissions import IsAdmin, IsAdminOrSupport
-from .paginations import UserPagination, TicketPagination, TransactionPagination, InstallmentPagination
+from .paginations import UserPagination, TicketPagination, TransactionPagination, InstallmentPagination, LoanPagination
 from rest_framework import filters
-from django.utils.dateparse import parse_date
+from django.utils.dateparse import parse_date, parse_datetime
 
 
 class UserListViewSet(viewsets.ModelViewSet):
@@ -170,3 +171,34 @@ class CreateUserView(APIView):
             user = serializer.save()
             return Response({"detail": "کاربر با موفقیت ایجاد شد.", "user_id": user.id}, status=status.HTTP_201_CREATED)
         return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+
+class LoanListView(APIView):
+    permission_classes = [IsAdmin]
+
+    def get(self, request):
+        loans = Loan.objects.prefetch_related("installments", "user_wallet__user").all()
+
+        status = request.query_params.get("status")
+        if status:
+            loans = loans.filter(status=status)
+
+        date = request.query_params.get("date")
+        if date:
+            date = parse_date(date)
+            loans = loans.filter(created_at__date=date)
+
+
+        # فیلتر بازه ای بر اساس گرم
+        min_amount = request.query_params.get("min_amount")
+        max_amount = request.query_params.get("max_amount")
+        if min_amount:
+            loans = loans.filter(amount__gte=float(min_amount))
+        if max_amount:
+            loans = loans.filter(amount__lte=float(max_amount))
+
+        paginator = LoanPagination()
+        paginated_loans = paginator.paginate_queryset(loans, request)
+        serializer = LoanListSerializer(paginated_loans, many=True)
+
+        return paginator.get_paginated_response(serializer.data)
