@@ -40,6 +40,8 @@ class UserRegisterSerializer(serializers.Serializer):
             last_name=validated_data['last_name'],
             sheba=validated_data['sheba'],
             bank_name=validated_data['bank_name'],
+            is_active=True,
+            is_2fa=False,
         )
         user.is_active = True
         user.save()
