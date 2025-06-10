@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from users.models import User
+from users.models import User, Profile
 from finance.models import TicketMessage
 from finance.models import UserWallet, Wallet, Ticket
 
@@ -52,3 +52,51 @@ class InstallmentListSerializer(serializers.Serializer):
     amount_due = serializers.FloatField()
     due_date = serializers.DateField()
     penalty = serializers.CharField()
+
+
+class CreateUserSerializer(serializers.Serializer):
+    phone_number = serializers.CharField()
+    national_code = serializers.CharField()
+    first_name = serializers.CharField()
+    last_name = serializers.CharField()
+    sheba = serializers.CharField()
+    bank_name = serializers.CharField()
+    email = serializers.EmailField(required=False, allow_blank=True)
+    role = serializers.CharField(required=False, allow_blank=True)
+    is_active = serializers.BooleanField(required=False, default=True)
+    is_2fa = serializers.BooleanField(required=False, default=False)
+    password = serializers.CharField(required=False, allow_blank=True, write_only=True)
+    profile_img = serializers.SerializerMethodField()
+
+    def create(self, validated_data):
+        password = validated_data.pop("password", None)
+        role_name = validated_data.pop("role", "user")
+
+        user = User.objects.create_user(
+            password=password,
+            role_name=role_name,
+            **validated_data
+        )
+        return user
+
+    def validate_email(self, value):
+        return value or None
+
+    def validate_role(self, value):
+        role_name = value.strip().lower() if value else "user"
+
+        if role_name == "admin":
+            raise serializers.ValidationError("امکان ساخت کاربر با نقش 'admin' وجود ندارد.")
+
+        return role_name
+
+    def get_profile_img(self, obj):
+        try:
+            profile = obj.profile
+            if profile.profile_img:
+                return profile.profile_img.url
+        except Profile.DoesNotExist:
+            pass
+
+        default_path = "media/images/default.png"
+        return default_path

@@ -4,11 +4,11 @@ from rest_framework import viewsets, status
 from rest_framework.response import Response
 from users.models import User
 from finance.models import Ticket, Transaction, Installment, Penalty
-from .serializers import UserSerializer, TicketSerializer, InstallmentListSerializer
+from .serializers import UserSerializer, TicketSerializer, InstallmentListSerializer, CreateUserSerializer
 from finance.serializers import TransactionSerializer
 from .permissions import IsAdmin, IsAdminOrSupport
 from .paginations import UserPagination, TicketPagination, TransactionPagination, InstallmentPagination
-from django.utils import timezone
+from rest_framework import filters
 from django.utils.dateparse import parse_date
 
 
@@ -17,6 +17,9 @@ class UserListViewSet(viewsets.ModelViewSet):
     serializer_class = UserSerializer
     permission_classes = [IsAdmin]
     pagination_class = UserPagination
+
+    filter_backends = [filters.SearchFilter]
+    search_fields = ['first_name', 'last_name', 'phone_number']
 
     def destroy(self, request, *args, **kwargs):
         user = self.get_object()
@@ -156,3 +159,14 @@ class InstallmentListView(APIView):
 
         serializer = InstallmentListSerializer(paginated_data, many=True)
         return paginator.get_paginated_response(serializer.data)
+
+
+class CreateUserView(APIView):
+    permission_classes = [IsAdmin]
+
+    def post(self, request):
+        serializer = CreateUserSerializer(data=request.data, context={'request': request})
+        if serializer.is_valid():
+            user = serializer.save()
+            return Response({"detail": "کاربر با موفقیت ایجاد شد.", "user_id": user.id}, status=status.HTTP_201_CREATED)
+        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
