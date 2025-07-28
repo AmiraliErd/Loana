@@ -242,6 +242,10 @@ class PaymentView(APIView):
             print("user wallet after discharge:", user_wallet.amount)
             user_wallet.save()
 
+            if penalty:
+                penalty.status = "paid"
+                penalty.save()
+
             # اگر این قسط، آخرین قسط وام بود کیف پول طلا آزاد شود
             is_last_installment = not installment.loan.installments.filter(status="unpaid").exclude(id=installment.id).exists()
 
@@ -622,10 +626,7 @@ class TicketListView(APIView):
 
     def get(self, request):
         user = request.user
-        if user.is_staff or user.role_id == 3:
-            tickets = Ticket.objects.prefetch_related('messages').all()
-        else:
-            tickets = Ticket.objects.prefetch_related('messages').filter(user=user)
+        tickets = Ticket.objects.prefetch_related('messages').filter(user=user)
 
         data = []
         for ticket in tickets:
@@ -646,6 +647,4 @@ class TicketListView(APIView):
             })
 
         return Response(data)
-
-
 
