@@ -58,7 +58,6 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
-    "corsheaders.middleware.CorsMiddleware",
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     "corsheaders.middleware.CorsMiddleware",
@@ -137,6 +136,18 @@ DATABASES = {
         'PORT': '5432',
     }
 }
+
+
+# DATABASES = {
+#     'default': {
+#         'ENGINE': 'django.db.backends.postgresql',
+#         'NAME': 'loana-db',
+#         'USER': 'root',
+#         'PASSWORD': '1HznjgS6WVSx25eRuIUjqkhI',
+#         'HOST': 'damavand.liara.cloud',
+#         'PORT': '5432',
+#     }
+# }
 
 
 # Password validation
