@@ -57,10 +57,15 @@ def cancel_overdue_loans():
                 installment=inst,
                 defaults={"amount": penalty_amount, "reason": "10% penalty for cancelled loan"}
             )
+            if penalty.installment.loan.user_wallet.user.good_customer:
+                penalty.installment.loan.user_wallet.user.good_customer = False
+                penalty.installment.loan.user_wallet.user.save()
+
             if not created:
                 penalty.amount += penalty_amount
                 penalty.reason = "Updated with 10% penalty for cancelled loan"
                 penalty.save()
+
 
             loan.installments.filter(status='unpaid').exclude(id=inst.id).delete()
 

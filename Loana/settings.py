@@ -59,7 +59,6 @@ INSTALLED_APPS = [
 ]
 
 MIDDLEWARE = [
-    "corsheaders.middleware.CorsMiddleware",
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     "corsheaders.middleware.CorsMiddleware",
@@ -135,6 +134,18 @@ DATABASES = {
 #         'USER': 'amirali_erd',
 #         'PASSWORD': 'amir1234',
 #         'HOST': 'localhost',
+#         'PORT': '5432',
+#     }
+# }
+
+
+# DATABASES = {
+#     'default': {
+#         'ENGINE': 'django.db.backends.postgresql',
+#         'NAME': 'loana-db',
+#         'USER': 'root',
+#         'PASSWORD': '1HznjgS6WVSx25eRuIUjqkhI',
+#         'HOST': 'damavand.liara.cloud',
 #         'PORT': '5432',
 #     }
 # }
@@ -241,6 +252,16 @@ SIMPLE_JWT = {
 CRON_CLASSES = [
     "finance.cron.CancelExpiredLoansJob",
     "finance.cron.CancelOverdueLoans",
+]
+
+
+CORS_ALLOWED_ORIGINS = [
+    "https://example.com",
+    "https://sub.example.com",
+    "http://localhost:8080",
+    "http://127.0.0.1:9000",
+    "http://localhost:3080",
+    "http://127.0.0.1:3000",
 ]
 
 CORS_ALLOW_ALL_ORIGINS = True

@@ -25,6 +25,7 @@ class User(AbstractBaseUser, PermissionsMixin):
     last_name = models.CharField(max_length=32, null=False, blank=False)
     role = models.ForeignKey("Role", on_delete=models.CASCADE, null=False, blank=False)
     is_2fa = models.BooleanField(default=False)
+    good_customer = models.BooleanField(default=False)
     bank_name = models.CharField(null=True, blank=True, max_length=64)
     is_staff = models.BooleanField(default=False)
     is_superuser = models.BooleanField(default=False)
