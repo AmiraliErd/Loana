@@ -150,6 +150,10 @@ class Installment(models.Model):
                 reason=reason
             )
 
+            if self.loan.user_wallet.user.good_customer:
+                self.loan.user_wallet.user.good_customer = False
+                self.loan.user_wallet.user.save()
+
         return self.penalty
 
     def mark_as_paid(self):
