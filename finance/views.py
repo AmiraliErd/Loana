@@ -84,6 +84,7 @@ class SelectAmountAndInstallmentView(APIView):
         grade_code = user_grade.grade.grade
 
         has_penalty = Penalty.objects.filter(installment__loan__user_wallet__user=user).exists()
+        has_loan = Loan.objects.filter(user_wallet__user=user).exists()
 
         if has_penalty:
             if grade_code.startswith('A'):
@@ -105,16 +106,26 @@ class SelectAmountAndInstallmentView(APIView):
                 else:
                     return Response({"detail": "گرید کاربر نامعتبر است."}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
             else:
-                user.good_customer = True
-                user.save()
-                if grade_code.startswith('A'):
-                    max_amount = random.randint(11, 20)
-                elif grade_code.startswith('B'):
-                    max_amount = random.randint(8, 15)
-                elif grade_code.startswith('C'):
-                    max_amount = random.randint(6, 10)
+                if not has_loan:
+                    if grade_code.startswith('A'):
+                        max_amount = 10
+                    elif grade_code.startswith('B'):
+                        max_amount = 7.5
+                    elif grade_code.startswith('C'):
+                        max_amount = 5
+                    else:
+                        return Response({"detail": "گرید کاربر نامعتبر است."}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
                 else:
-                    return Response({"detail": "گرید کاربر نامعتبر است."}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+                    user.good_customer = True
+                    user.save()
+                    if grade_code.startswith('A'):
+                        max_amount = random.randint(11, 20)
+                    elif grade_code.startswith('B'):
+                        max_amount = random.randint(8, 15)
+                    elif grade_code.startswith('C'):
+                        max_amount = random.randint(6, 10)
+                    else:
+                        return Response({"detail": "گرید کاربر نامعتبر است."}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
         if amount > max_amount:
             return Response({
