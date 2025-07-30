@@ -4,11 +4,11 @@ from rest_framework.generics import ListAPIView
 from rest_framework import viewsets, status
 from rest_framework.response import Response
 from users.models import User
-from finance.models import Ticket, Transaction, Installment, Penalty, Loan
+from finance.models import Ticket, Transaction, Installment, Penalty, Loan, UserGrade, UserWallet, Address
 from .serializers import UserSerializer, TicketSerializer, InstallmentListSerializer, CreateUserSerializer, LoanListSerializer
-from finance.serializers import TransactionSerializer
+from finance.serializers import TransactionSerializer, InstallmentSerializer, UserGradeSerializer, AddressSerializer
 from .permissions import IsAdmin, IsAdminOrSupport
-from .paginations import UserPagination, TicketPagination, TransactionPagination, InstallmentPagination, LoanPagination
+from .paginations import UserPagination, TicketPagination, TransactionPagination, InstallmentPagination, LoanPagination, UserGradePagination
 from rest_framework import filters
 from django.utils.dateparse import parse_date, parse_datetime
 
@@ -26,6 +26,118 @@ class UserListViewSet(viewsets.ModelViewSet):
         user = self.get_object()
         user.delete()
         return Response({"detail": "کاربر حذف شد."}, status=status.HTTP_200_OK)
+
+
+class UserInstallmentsView(APIView):
+    permission_classes = [IsAdmin]
+
+    def get(self, request, user_id):
+        status_filter = request.query_params.get('status')
+        installments = Installment.objects.filter(loan__user_grade__user_id=user_id)
+
+        if status_filter == 'unpaid':
+            installments = installments.filter(status='unpaid').order_by('installment_number')
+        elif status_filter == 'paid':
+            installments = installments.filter(status='paid')
+
+        paginator = InstallmentPagination()
+        result_page = paginator.paginate_queryset(installments, request)
+        serializer = InstallmentSerializer(result_page, many=True)
+        return paginator.get_paginated_response(serializer.data)
+
+
+class UserGradeListView(APIView):
+    permission_classes = [IsAdmin]
+
+    def get(self, request, user_id):
+        queryset = UserGrade.objects.filter(user_id=user_id).order_by('-created_at')
+
+        paginator = UserGradePagination()
+        result_page = paginator.paginate_queryset(queryset, request)
+        serializer = UserGradeSerializer(result_page, many=True)
+        return paginator.get_paginated_response(serializer.data)
+
+
+class UserTransactionListView(APIView):
+    permission_classes = [IsAdmin]
+
+    def get(self, request, user_id):
+        queryset = Transaction.objects.filter(user_wallet__user_id=user_id).order_by('-created_at')
+
+        paginator = TransactionPagination()
+        result_page = paginator.paginate_queryset(queryset, request)
+        serializer = TransactionSerializer(result_page, many=True)
+        return paginator.get_paginated_response(serializer.data)
+
+
+class ChargeWalletView(APIView):
+    permission_classes = [IsAdmin]
+
+    def post(self, request, user_id):
+        amount = request.data.get("amount")
+
+        try:
+            user_wallet = UserWallet.objects.get(user_id=user_id, wallet__name="cash")
+        except UserWallet.DoesNotExist:
+            return Response({"error": "کیف پول یافت نشد"}, status=status.HTTP_404_NOT_FOUND)
+
+        amount = float(amount)
+
+        # شارژ کیف پول
+        user_wallet.amount += amount
+        user_wallet.save()
+
+        Transaction.objects.create(
+            user_wallet=user_wallet,
+            amount=amount,
+            type="charge",
+            transaction_type="incremental",
+            description="تراکنش برای شارژ کیف پول"
+        )
+
+        return Response({"message": "شارژ کیف پول با موفقیت انجام شد."})
+
+
+class AddressListView(APIView):
+    permission_classes = [IsAdmin]
+
+    def get(self, request, user_id):
+        addresses = Address.objects.filter(user__id=user_id)
+        serializer = AddressSerializer(addresses, many=True)
+        return Response(serializer.data)
+
+
+class AddressCreateView(APIView):
+    permission_classes = [IsAdmin]
+
+    def post(self, request, user_id):
+        user = get_object_or_404(User, id=user_id)
+        serializer = AddressSerializer(data=request.data)
+        if serializer.is_valid():
+            serializer.save(user=user)
+            return Response(serializer.data, status=201)
+        return Response(serializer.errors, status=400)
+
+
+class AddressUpdateView(APIView):
+    permission_classes = [IsAdmin]
+
+    def put(self, request, user_id, address_id):
+        address = get_object_or_404(Address, id=address_id, user__id=user_id)
+        serializer = AddressSerializer(address, data=request.data)
+        if serializer.is_valid():
+            serializer.save()
+            return Response(serializer.data)
+        return Response(serializer.errors, status=400)
+
+
+class AddressDeleteView(APIView):
+    permission_classes = [IsAdmin]
+
+    def delete(self, request, user_id, address_id):
+        address = get_object_or_404(Address, id=address_id, user__id=user_id)
+        address.delete()
+        return Response(status=204)
 
 
 class TicketListView(APIView):

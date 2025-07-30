@@ -15,6 +15,7 @@ from finance.serializers import CreditRequestSerializer, InstallmentSerializer, 
 from rest_framework.pagination import PageNumberPagination
 from django.db import transaction
 from django.db import models
+from utils.services import get_max_amount
 
 
 class CreditRequestView(APIView):
@@ -83,14 +84,19 @@ class SelectAmountAndInstallmentView(APIView):
 
         grade_code = user_grade.grade.grade
 
-        if grade_code.startswith('A'):
-            max_amount = 10
-        elif grade_code.startswith('B'):
-            max_amount = 7.5
-        elif grade_code.startswith('C'):
-            max_amount = 5
-        else:
-            return Response({"detail": "گرید کاربر نامعتبر است."}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        has_penalty = Penalty.objects.filter(installment__loan__user_wallet__user=user).exists()
+        has_loan = Loan.objects.filter(user_wallet__user=user).exists()
+
+        max_amount = get_max_amount(
+            grade_code=grade_code,
+            has_penalty=has_penalty,
+            good_customer=user.good_customer,
+            has_loan=has_loan,
+            user=user
+        )
+
+        if isinstance(max_amount, Response):  # اگر تابع error برگردونه
+            return max_amount
 
         if amount > max_amount:
             return Response({
