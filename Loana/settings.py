@@ -115,16 +115,16 @@ WSGI_APPLICATION = 'Loana.wsgi.application'
 
 
 # #? Docker DB Settings:
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': env("POSTGRES_DB"),
-        'USER': env("POSTGRES_USER"),
-        'PASSWORD': env("POSTGRES_PASSWORD"),
-        'HOST': 'db',  # اسم سرویس توی docker-compose
-        'PORT': '5432',
-    }
-}
+# DATABASES = {
+#     'default': {
+#         'ENGINE': 'django.db.backends.postgresql',
+#         'NAME': env("POSTGRES_DB"),
+#         'USER': env("POSTGRES_USER"),
+#         'PASSWORD': env("POSTGRES_PASSWORD"),
+#         'HOST': 'db',  # اسم سرویس توی docker-compose
+#         'PORT': '5432',
+#     }
+# }
 
 
 # DATABASES = {
@@ -139,16 +139,16 @@ DATABASES = {
 # }
 
 
-# DATABASES = {
-#     'default': {
-#         'ENGINE': 'django.db.backends.postgresql',
-#         'NAME': 'loana-db',
-#         'USER': 'root',
-#         'PASSWORD': '1HznjgS6WVSx25eRuIUjqkhI',
-#         'HOST': 'damavand.liara.cloud',
-#         'PORT': '5432',
-#     }
-# }
+DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': 'loana-db',
+        'USER': 'root',
+        'PASSWORD': '1HznjgS6WVSx25eRuIUjqkhI',
+        'HOST': 'damavand.liara.cloud',
+        'PORT': '5432',
+    }
+}
 
 
 # Password validation
