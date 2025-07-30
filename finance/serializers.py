@@ -123,10 +123,17 @@ class UserGradeSerializer(serializers.ModelSerializer):
 
 class TransactionSerializer(serializers.ModelSerializer):
     user_wallet = serializers.CharField(source="user_wallet.wallet.name")
+    user_full_name = serializers.SerializerMethodField()
 
     class Meta:
         model = Transaction
         fields = "__all__"
+
+    def get_user_full_name(self, obj):
+        user = obj.user_wallet.user
+        if user:
+            return f"{user.first_name} {user.last_name}"
+        return None
 
 
 class AddressSerializer(serializers.ModelSerializer):
