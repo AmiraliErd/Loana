@@ -34,8 +34,9 @@ environ.Env.read_env(os.path.join(BASE_DIR, ".env"))
 SECRET_KEY = "django-insecure-ry6yw_kg2=_i+yv$@at(x+(z82$qty%0(ae)ix#ib4b5znta-9"
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
-ALLOWED_HOSTS = ["*"]
+DEBUG = env("DEBUG")
+ALLOWED_HOSTS =  ['185.79.97.38', 'localhost', '127.0.0.1']
+
 
 # Application definition
 
@@ -126,28 +127,28 @@ WSGI_APPLICATION = 'Loana.wsgi.application'
 # }
 
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'loan-django',
-        'USER': 'amirali_erd',
-        'PASSWORD': 'amir1234',
-        'HOST': 'localhost',
-        'PORT': '5432',
-    }
-}
-
-
 # DATABASES = {
 #     'default': {
 #         'ENGINE': 'django.db.backends.postgresql',
-#         'NAME': 'loana-db',
-#         'USER': 'root',
-#         'PASSWORD': '1HznjgS6WVSx25eRuIUjqkhI',
-#         'HOST': 'damavand.liara.cloud',
+#         'NAME': 'loan-django',
+#         'USER': 'amirali_erd',
+#         'PASSWORD': 'amir1234',
+#         'HOST': 'localhost',
 #         'PORT': '5432',
 #     }
 # }
+
+
+DATABASES = {
+    'default': {
+        'ENGINE': 'django.db.backends.postgresql',
+        'NAME': 'loana-db',
+        'USER': 'root',
+        'PASSWORD': '1HznjgS6WVSx25eRuIUjqkhI',
+        'HOST': 'damavand.liara.cloud',
+        'PORT': '5432',
+    }
+}
 
 
 # Password validation
@@ -173,7 +174,6 @@ AUTH_PASSWORD_VALIDATORS = [
 # https://docs.djangoproject.com/en/5.2/topics/i18n/
 
 LANGUAGE_CODE = 'en-us'
-
 TIME_ZONE = 'UTC'
 
 USE_I18N = True
@@ -249,7 +249,6 @@ SIMPLE_JWT = {
     "SLIDING_TOKEN_REFRESH_SERIALIZER": "rest_framework_simplejwt.serializers.TokenRefreshSlidingSerializer",
 }
 
-
 CRON_CLASSES = [
     "finance.cron.CancelExpiredLoansJob",
     "finance.cron.CancelOverdueLoans",
@@ -266,6 +265,8 @@ CORS_ALLOWED_ORIGINS = [
 ]
 
 CORS_ALLOW_ALL_ORIGINS = True
+
+
 
 
 LOGGING = {
