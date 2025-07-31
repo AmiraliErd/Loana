@@ -15,7 +15,6 @@ from finance.serializers import CreditRequestSerializer, InstallmentSerializer, 
 from rest_framework.pagination import PageNumberPagination
 from django.db import transaction
 from django.db import models
-from utils.services import get_max_amount
 
 
 class CreditRequestView(APIView):
@@ -46,16 +45,72 @@ class CreditResultView(APIView):
         selected_bank_grade = random.choice(all_grades)
         grade_code = selected_bank_grade.grade
 
-
         user_grade.grade = selected_bank_grade
         user_grade.status = 'completed'
         user_grade.achieved_at = timezone.now()
+
+        user_installments = Installment.objects.filter(loan__user_grade__user=user)
+
+        if not user_installments.exists():
+            user.good_customer = False
+            user.save()
+            if grade_code.startswith("A"):
+                user_grade.max_amount = 10
+            elif grade_code.startswith("B"):
+                user_grade.max_amount = 7.5
+            elif grade_code.startswith("C"):
+                user_grade.max_amount = 5
+
+        else:
+            total_installments = user_installments.count()
+            penalized_installments = user_installments.filter(penalty__isnull=False).count()
+            penalty_ratio = penalized_installments / total_installments
+
+            if penalty_ratio == 0:
+                user.good_customer = True
+                if grade_code.startswith("A"):
+                    user_grade.max_amount = 20
+                elif grade_code.startswith("B"):
+                    user_grade.max_amount = 15
+                elif grade_code.startswith("C"):
+                    user_grade.max_amount = 10
+
+            elif penalty_ratio <= 1/3:
+                user.good_customer = True
+                if grade_code.startswith("A"):
+                    user_grade.max_amount = 17.5
+                elif grade_code.startswith("B"):
+                    user_grade.max_amount = 13.125
+                elif grade_code.startswith("C"):
+                    user_grade.max_amount = 8.75
+
+            elif 1/3 < penalty_ratio <= 1/2:
+                user.good_customer = True
+                if grade_code.startswith("A"):
+                    user_grade.max_amount = 15
+                elif grade_code.startswith("B"):
+                    user_grade.max_amount = 11.25
+                elif grade_code.startswith("C"):
+                    user_grade.max_amount = 7.5
+
+            else:
+                user.good_customer = False
+                if grade_code.startswith("A"):
+                    user_grade.max_amount = 10
+                elif grade_code.startswith("B"):
+                    user_grade.max_amount = 7.5
+                elif grade_code.startswith("C"):
+                    user_grade.max_amount = 5
+
         user_grade.save()
+        user.save()
 
         return Response({
             "message": "اعتبارسنجی تا ۲۴ ساعت اعتبار دارد.",
             "grade": grade_code,
-            "achieved_at": user_grade.achieved_at
+            "achieved_at": user_grade.achieved_at,
+            "good_customer": user.good_customer,
+            "max_amount": user_grade.max_amount
         })
 
 
@@ -82,21 +137,7 @@ class SelectAmountAndInstallmentView(APIView):
         if not 1 <= num_installments <= 6:
             return Response({"detail": "لطفا تعداد اقساط را بین 1 تا 6 ماه انتخاب کنید"}, status=status.HTTP_400_BAD_REQUEST)
 
-        grade_code = user_grade.grade.grade
-
-        has_penalty = Penalty.objects.filter(installment__loan__user_wallet__user=user).exists()
-        has_loan = Loan.objects.filter(user_wallet__user=user).exists()
-
-        max_amount = get_max_amount(
-            grade_code=grade_code,
-            has_penalty=has_penalty,
-            good_customer=user.good_customer,
-            has_loan=has_loan,
-            user=user
-        )
-
-        if isinstance(max_amount, Response):  # اگر تابع error برگردونه
-            return max_amount
+        max_amount = user_grade.max_amount
 
         if amount > max_amount:
             return Response({
