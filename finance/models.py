@@ -50,6 +50,7 @@ class BankGrade(models.Model):
 class UserGrade(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     grade = models.ForeignKey(BankGrade, on_delete=models.CASCADE, null=True, blank=True)
+    max_amount = models.FloatField(default=0)
     achieved_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True, null=True, blank=True)
     status = models.CharField(max_length=24, choices=[

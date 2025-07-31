@@ -74,33 +74,3 @@ def cancel_overdue_loans():
 
             processed_loans.add(loan.id)
     logger.info("Processing done.")
-
-
-def get_max_amount(grade_code, has_penalty, good_customer, has_loan, user=None):
-    def error_response():
-        return Response({"detail": "گرید کاربر نامعتبر است."}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
-
-    if not grade_code.startswith(('A', 'B', 'C')):
-        return error_response()
-
-    if has_penalty or (not good_customer and not has_loan):
-        match grade_code[0]:
-            case 'A':
-                return 10
-            case 'B':
-                return 7.5
-            case 'C':
-                return 5
-    else:
-        if not good_customer and has_loan and user is not None:
-            user.good_customer = True
-            user.save()
-        match grade_code[0]:
-            case 'A':
-                return random.randint(11, 20)
-            case 'B':
-                return random.randint(8, 15)
-            case 'C':
-                return random.randint(6, 10)
-
-    return error_response()
