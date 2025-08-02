@@ -13,7 +13,7 @@ class UserSerializer(serializers.ModelSerializer):
         model = User
         fields = [
             'id', 'phone_number', 'first_name', 'last_name', 'sheba', 'national_code', 'email', 'role', 'bank_name',
-            'gold_wallet', 'silver_wallet', 'cash_wallet',
+            'gold_wallet', 'silver_wallet', 'cash_wallet', 'good_customer'
         ]
 
     def get_gold_wallet(self, obj):
