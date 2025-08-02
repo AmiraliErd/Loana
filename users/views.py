@@ -66,25 +66,25 @@ class SendOTPView(APIView):
             'to': phone_number,
             'text': f'کدِ {"ورود" if otp_for == "login" else "ثبت‌نام"} شما به لونا \n {code}'
         }
-        # response = requests.post(
-        #     'https://console.melipayamak.com/api/send/simple/2d475adf0f3f4fa3bf59f1a99eed0712',
-        #     json=data
-        # )
-        #
-        # if response.json().get("status") == "ارسال موفق بود":
-        #     return Response({
-        #         "message": "با موفقیت ارسال شد",
-        #         "otp_code": code,  # برای تست
-        #         "otp_for": otp_for,
-        #         "code_expires_at": timezone.now() + datetime.timedelta(minutes=2)
-        #     }, status=status.HTTP_200_OK)
-        # else:
-        return Response({
-            "message": "ارسال کد با خطایی مواجه شد.",
-            "otp_code": code,
-            "otp_for": otp_for,
-            "code_expires_at": timezone.now() + datetime.timedelta(minutes=2)
-        }, status=status.HTTP_200_OK)
+        response = requests.post(
+            'https://console.melipayamak.com/api/send/simple/2d475adf0f3f4fa3bf59f1a99eed0712',
+            json=data
+        )
+
+        if response.json().get("status") == "ارسال موفق بود":
+            return Response({
+                "message": "با موفقیت ارسال شد",
+                "otp_code": code,  # برای تست
+                "otp_for": otp_for,
+                "code_expires_at": timezone.now() + datetime.timedelta(minutes=2)
+            }, status=status.HTTP_200_OK)
+        else:
+            return Response({
+                "message": "ارسال کد با خطایی مواجه شد.",
+                "otp_code": code,
+                "otp_for": otp_for,
+                "code_expires_at": timezone.now() + datetime.timedelta(minutes=2)
+            }, status=status.HTTP_200_OK)
 
 
 class UserRegisterView(APIView):

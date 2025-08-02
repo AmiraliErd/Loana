@@ -9,5 +9,6 @@
       "mountTo": "media"
     }
   ],
-  "app": "loana-backend"
+  "app": "loana-backend",
+  "cron": ["*/15 * * * * cd $ROOT && python3 manage.py runcrons >> /dev/null 2>&1"]
 }
