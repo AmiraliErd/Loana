@@ -11,6 +11,7 @@ from .permissions import IsAdmin, IsAdminOrSupport
 from .paginations import UserPagination, TicketPagination, TransactionPagination, InstallmentPagination, LoanPagination, UserGradePagination
 from rest_framework import filters
 from django.utils.dateparse import parse_date, parse_datetime
+from django_filters.rest_framework import DjangoFilterBackend
 
 
 class UserListViewSet(viewsets.ModelViewSet):
@@ -19,7 +20,8 @@ class UserListViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAdmin]
     pagination_class = UserPagination
 
-    filter_backends = [filters.SearchFilter]
+    filter_backends = [DjangoFilterBackend, filters.SearchFilter]
+    filterset_fields = ['good_customer']
     search_fields = ['first_name', 'last_name', 'phone_number']
 
     def destroy(self, request, *args, **kwargs):
