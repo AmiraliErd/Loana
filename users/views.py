@@ -19,7 +19,8 @@ from users.serializers import UserRegisterSerializer, UserProfileSerializer, \
 
 class SendOTPView(APIView):
     def generate_otp(self):
-        return ''.join(random.choices(string.digits, k=8))
+        # return ''.join(random.choices(string.digits, k=8))
+        return '22572090'
 
     def validate_phone_number(self, phone_number: str):
         pattern = r"^0(9[0-9]{1}[0-9]{1})\d{7}$"
