@@ -70,6 +70,7 @@ class SendOTPView(APIView):
             'https://console.melipayamak.com/api/send/simple/2d475adf0f3f4fa3bf59f1a99eed0712',
             json=data
         )
+        print(response)
 
         if response.json().get("status") == "ارسال موفق بود":
             return Response({
