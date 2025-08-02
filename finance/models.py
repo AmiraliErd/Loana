@@ -50,6 +50,13 @@ class BankGrade(models.Model):
 class UserGrade(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE)
     grade = models.ForeignKey(BankGrade, on_delete=models.CASCADE, null=True, blank=True)
+    good_customer_level = models.CharField(max_length=5, choices=[
+        ("100%", "صددرصد خوش حساب"),
+        ("75%", "هفتاد و پنج درصد خوش حساب"),
+        ("50%", "پنجاه درصد خوش حساب"),
+        ("0%", "غیر خوش حساب"),
+    ], default="0%")
+    max_amount = models.FloatField(default=0)
     achieved_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True, null=True, blank=True)
     status = models.CharField(max_length=24, choices=[
@@ -152,7 +159,9 @@ class Installment(models.Model):
 
             if self.loan.user_wallet.user.good_customer:
                 self.loan.user_wallet.user.good_customer = False
+                self.loan.user_grade.good_customer_level = "0%"
                 self.loan.user_wallet.user.save()
+                self.loan.user_grade.save()
 
         return self.penalty
 
