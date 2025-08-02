@@ -13,10 +13,10 @@ class CreditRequestSerializer(serializers.Serializer):
         thirty_days_ago = now - timedelta(days=30)
 
         if UserGrade.objects.filter(user=user, status='in_progress').exists():
-            raise serializers.ValidationError("هنوز گرید شما تعیین نشده است")
+            raise serializers.ValidationError({"Error": "هنوز گرید شما تعیین نشده است"})
 
         if Loan.objects.filter(user_grade__user=user, status='in_progress'):
-            raise serializers.ValidationError("شما هم اکنون یک درخواست اعتبار در حال بررسی دارید.")
+            raise serializers.ValidationError({"Error": "شما هم اکنون یک درخواست اعتبار در حال بررسی دارید."})
 
         recent_grades = UserGrade.objects.filter(user=user, created_at__gte=thirty_days_ago)
 
@@ -34,7 +34,7 @@ class CreditRequestSerializer(serializers.Serializer):
             # چون اولین درخواست رایگانه، فقط اگه تعداد درخواست‌ها > 1 باشه باید بررسی کنیم
             if request_count >= 1 and (request_count - 1) >= paid_count:
                 raise serializers.ValidationError(
-                    "برای انجام درخواست اعتبار جدید باید مبلغ 50,000 تومان واریز کنید")
+                    {"Error": "برای انجام درخواست اعتبار جدید باید مبلغ 50,000 تومان واریز کنید"})
 
         return attrs
 
