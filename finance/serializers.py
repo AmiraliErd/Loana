@@ -15,6 +15,9 @@ class CreditRequestSerializer(serializers.Serializer):
         if UserGrade.objects.filter(user=user, status='in_progress').exists():
             raise serializers.ValidationError({"Error": "هنوز گرید شما تعیین نشده است"})
 
+        if UserGrade.objects.filter(user=user, status='completed', is_accepted=False).exists():
+            raise serializers.ValidationError({"Error": "هنوز گرید دریافتی خود را تایید نکرده اید"})
+
         if Loan.objects.filter(user_grade__user=user, status='in_progress'):
             raise serializers.ValidationError({"Error": "شما هم اکنون یک درخواست اعتبار در حال بررسی دارید."})
 
