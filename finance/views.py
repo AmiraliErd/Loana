@@ -53,6 +53,7 @@ class CreditResultView(APIView):
 
         if not user_installments.exists():
             user.good_customer = False
+            user_grade.good_customer_level = "0%"
             user.save()
             if grade_code.startswith("A"):
                 user_grade.max_amount = 10
@@ -68,6 +69,7 @@ class CreditResultView(APIView):
 
             if penalty_ratio == 0:
                 user.good_customer = True
+                user_grade.good_customer_level = "100%"
                 if grade_code.startswith("A"):
                     user_grade.max_amount = 20
                 elif grade_code.startswith("B"):
@@ -77,6 +79,7 @@ class CreditResultView(APIView):
 
             elif penalty_ratio <= 1/3:
                 user.good_customer = True
+                user_grade.good_customer_level = "75%"
                 if grade_code.startswith("A"):
                     user_grade.max_amount = 17.5
                 elif grade_code.startswith("B"):
@@ -86,6 +89,7 @@ class CreditResultView(APIView):
 
             elif 1/3 < penalty_ratio <= 1/2:
                 user.good_customer = True
+                user_grade.good_customer_level = "50%"
                 if grade_code.startswith("A"):
                     user_grade.max_amount = 15
                 elif grade_code.startswith("B"):
@@ -95,6 +99,7 @@ class CreditResultView(APIView):
 
             else:
                 user.good_customer = False
+                user_grade.good_customer_level = "0%"
                 if grade_code.startswith("A"):
                     user_grade.max_amount = 10
                 elif grade_code.startswith("B"):
@@ -110,6 +115,7 @@ class CreditResultView(APIView):
             "grade": grade_code,
             "achieved_at": user_grade.achieved_at,
             "good_customer": user.good_customer,
+            "good_customer_level": user_grade.good_customer_level,
             "max_amount": user_grade.max_amount
         })
 
