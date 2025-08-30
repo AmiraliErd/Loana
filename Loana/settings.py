@@ -31,10 +31,10 @@ environ.Env.read_env(os.path.join(BASE_DIR, ".env"))
 # See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = "django-insecure-ry6yw_kg2=_i+yv$@at(x+(z82$qty%0(ae)ix#ib4b5znta-9"
+SECRET_KEY = env("SECRET_KEY", default='django-insecure-ry6yw_kg2=_i+yv$@at(x+(z82$qty%0(ae)ix#ib4b5znta-9')
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = env("DEBUG")
+DEBUG = env("DEBUG", cast=bool, default=False)
 ALLOWED_HOSTS =  ['185.79.97.38', 'localhost', '127.0.0.1']
 
 
@@ -93,26 +93,6 @@ WSGI_APPLICATION = 'Loana.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
-# DATABASES = {
-#     'default': {
-#         'ENGINE': 'django.db.backends.sqlite3',
-#         'NAME': BASE_DIR / 'db.sqlite3',
-#     }
-# }
-
-
-#? Postgresql setting (Liara):
-# DATABASES = {
-#     'default': {
-#         'ENGINE': 'django.db.backends.postgresql',
-#         'NAME': 'loana',
-#         'USER': 'root',
-#         'PASSWORD': 'kTrf9nwMArXVAUPDVlLZTyIh',
-#         'HOST': 'loana-db',
-#         'PORT': '5432',
-#     }
-# }
-
 
 # #? Docker DB Settings:
 # DATABASES = {
@@ -127,26 +107,14 @@ WSGI_APPLICATION = 'Loana.wsgi.application'
 # }
 
 
-# DATABASES = {
-#     'default': {
-#         'ENGINE': 'django.db.backends.postgresql',
-#         'NAME': 'loan-django',
-#         'USER': 'amirali_erd',
-#         'PASSWORD': 'amir1234',
-#         'HOST': 'localhost',
-#         'PORT': '5432',
-#     }
-# }
-
-
 DATABASES = {
     'default': {
-        'ENGINE': 'django.db.backends.postgresql',
-        'NAME': 'loana-db',
-        'USER': 'root',
-        'PASSWORD': '1HznjgS6WVSx25eRuIUjqkhI',
-        'HOST': 'damavand.liara.cloud',
-        'PORT': '5432',
+        'ENGINE': env("DB_ENGINE", default='django.db.backends.postgresql'),
+        'NAME': env("DB_NAME", default='postgres'),
+        'USER': env("DB_USER", default='root'),
+        'PASSWORD': env("DB_PASSWORD", default='3KzlT5uqv9X6Fl79CDVN3TNz'),
+        'HOST': env("DB_HOST", default='loana-db'),
+        'PORT': env("DB_PORT", default='5432'),
     }
 }
 
