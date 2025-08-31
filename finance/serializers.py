@@ -167,7 +167,7 @@ class TicketMessageSerializer(serializers.ModelSerializer):
         if not title and not ticket:
             raise serializers.ValidationError("باید یا title برای تیکت جدید یا ticket برای ریپلای مشخص شود.")
 
-        if ticket and ticket.user != user and not user.is_staff and user.role_id != 3:
+        if ticket and ticket.user != user and not user.is_staff and user.role.name != "support":
             raise serializers.ValidationError("شما اجازه ارسال پیام در این تیکت را ندارید.")
 
         return data

@@ -7,4 +7,4 @@ class IsAdmin(BasePermission):
 
 class IsAdminOrSupport(BasePermission):
     def has_permission(self, request, view):
-        return bool(request.user and request.user.is_authenticated and (request.user.is_staff or request.user.role_id == 3))
+        return bool(request.user and request.user.is_authenticated and (request.user.is_staff or request.user.role.name=="support"))
